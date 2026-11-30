@@ -1,0 +1,145 @@
+import json
+import unittest
+from datetime import date
+from types import SimpleNamespace
+
+import training_agent as ta
+
+
+def _plan(req, **kw):
+    return ta.plan(req, **kw)
+
+
+class ManualTest(unittest.TestCase):
+    def test_매뉴얼을_쪽_단위로_나누고_앞부분은_뺀다(self):
+        cs = ta.manual_chunks()
+        self.assertGreater(len(cs), 90)
+        titles = " ".join(c.title for c in cs)
+        for skip in ("개정 리스트", "Contents", "서명부"):
+            self.assertNotIn(skip, titles)
+        self.assertEqual(len({c.id for c in cs}), len(cs))
+
+    def test_역할_연결(self):
+        cases = {"Ⅰ. 딘타이펑 운영 — STEP 1. 안내 / 3. 시팅 멘트": {"캐셔", "서버"},
+                 "Ⅰ. 딘타이펑 운영 — STEP 2. 주문 / SERVER 업무": {"서버"},
+                 "Ⅰ. 딘타이펑 운영 — STEP 3. 메뉴 제공 / RUNNER 업무": {"러너"},
+                 "Ⅰ. 딘타이펑 운영 — BAR / 2) ICE TEA 제조법": {"러너"},
+                 "Ⅰ. 딘타이펑 운영 — STEP 4. 중간 서비스 / 3) 테이블 세팅": {"공통"},
+                 "Ⅰ. 딘타이펑 운영 — STEP 5. 결제 / 2. 멤버십 확인": {"캐셔"},
+                 "Ⅰ. 딘타이펑 운영 — SPG / 캐셔 업무 — 1. 전화응대": {"캐셔"},
+                 "Ⅰ. 딘타이펑 운영 — 클리닝 / 4. 커피 머신": {"공통"},
+                 "Ⅱ. 딘타이펑 서비스 — 인사 / 3-1. 태도_인사": {"공통"}}
+        for t, roles in cases.items():
+            self.assertEqual(set(ta.roles_for(t)), roles, t)
+
+    def test_쪽번호(self):
+        c = next(c for c in ta.manual_chunks() if "STEP 2. 주문 / 1. 스탠바이" in c.title)
+        self.assertEqual(c.page, "8쪽")
+
+    def test_역할로_거르면_다른_역할_쪽은_안_나온다(self):
+        for c, _, _ in ta.manual_index().search("멤버십 확인 결제", {"러너"}):
+            self.assertTrue(c.roles & {"러너", "공통"}, c.title)
+
+
+class PlanTest(unittest.TestCase):
+    def test_생성_역할_형식(self):
+        p = _plan("김민수 알바생, 서버인데 스탠바이 때 짜사이 생강채 위치를 자주 틀려. 보완 교육자료 만들어 줘")
+        self.assertEqual((p.action, p.name, p.role, p.fmt), ("generate", "김민수", "서버", "체크리스트"))
+        self.assertIn("스탠바이", p.hits[0][0].title)
+
+    def test_형식은_부족한_점으로_고른다(self):
+        self.assertEqual(_plan("이OO 캐셔인데 전화응대 멘트가 어색해").fmt, "멘트 연습")
+        self.assertEqual(_plan("박OO 러너, 샤오롱바오 구분을 헷갈려").fmt, "퀴즈")
+
+    def test_막연하면_되묻는다(self):
+        for req in ("최OO 알바생 좀 부족해. 교육자료 만들어줘", ""):
+            self.assertEqual(_plan(req).action, "ask")
+
+    def test_매뉴얼에_없으면_만들지_않는다(self):
+        for req in ("정OO 서버인데 엑셀 함수를 잘 못해", "김OO 알바생 주차 정산 방법을 몰라",
+                    "홍OO 캐셔 법인카드 세금계산서 발행을 몰라", "유OO 서버인데 주식 투자를 몰라"):
+            self.assertEqual(_plan(req).action, "refuse", req)
+
+    def test_역할이_없으면_찾은_쪽으로_추정(self):
+        p = _plan("서OO 알바생 쟈스민차 ICE TEA 제조법을 몰라")
+        self.assertEqual((p.action, p.role), ("generate", "러너"))
+        self.assertIn("추정", p.role_note)
+
+    def test_캐셔_서버_공통_쪽이면_역할_없이(self):
+        p = _plan("조OO 알바생 시팅 멘트를 빠뜨려")
+        self.assertEqual((p.action, p.role), ("generate", None))
+        self.assertIn("공통 업무", p.role_note)
+
+    def test_같은_사람_같은_부분이면_형식을_바꾼다(self):
+        req = "김민수 서버인데 스탠바이 때 짜사이 위치를 자주 틀려"
+        first = _plan(req)
+        hist = [{"name": "김민수", "chunk_ids": [c.id for c in first.chunks], "fmt": first.fmt}]
+        again = _plan(req, history=hist)
+        self.assertNotEqual(again.fmt, first.fmt)
+        self.assertIn("이미", again.fmt_reason)
+
+    def test_스케줄_관찰(self):
+        staff = {"김민수": ta.StaffInfo(work_days=5, next_shift=date(2026, 12, 2), last_day=date(2026, 12, 31))}
+        p = _plan("김민수 서버인데 스탠바이 때 짜사이 위치를 자주 틀려", roster=["김민수"], staff=staff)
+        self.assertEqual((p.level, p.next_shift), ("신입", date(2026, 12, 2)))
+        p2 = _plan("이영희 서버인데 스탠바이 때 짜사이 위치를 자주 틀려", roster=["김민수"])
+        self.assertTrue(any("명단에 없어요" in n for n in p2.notes))
+
+
+def _fake_client(payload, stop="end_turn"):
+    sent = {}
+
+    def create(**kw):
+        sent.update(kw)
+        return SimpleNamespace(stop_reason=stop, content=[SimpleNamespace(type="text", text=json.dumps(payload, ensure_ascii=False))])
+    return SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create))), sent
+
+
+class GenerateTest(unittest.TestCase):
+    def setUp(self):
+        self.p = _plan("김민수 알바생, 서버인데 스탠바이 때 짜사이 생강채 위치를 자주 틀려")
+        self.sid = self.p.chunks[0].id
+
+    def _payload(self, **over):
+        d = {"covered": True, "title": "스탠바이 보완", "goals": ["a", "b", "c"],
+             "key_points": [{"text": "짜사이는 우측 상단", "source": self.sid}, {"text": "지어낸 내용", "source": "S999"}],
+             "practice": [{"situation": "착석", "text": "확인", "source": self.sid}],
+             "quiz": [{"question": "어디?", "answer": "우측 상단", "source": self.sid}], "coach_tip": "직접 보여 주기"}
+        d.update(over)
+        return d
+
+    def test_근거_없는_항목은_버리고_이름은_보내지_않는다(self):
+        client, sent = _fake_client(self._payload())
+        m, dropped = ta.generate(self.p, client)
+        self.assertEqual(dropped, 1)
+        self.assertEqual([k["text"] for k in m["key_points"]], ["짜사이는 우측 상단"])
+        prompt = sent["messages"][0]["content"] + sent["system"]
+        self.assertNotIn("김민수", prompt)
+        self.assertEqual(sent["model"], "claude-opus-5-5")
+        self.assertEqual(sent["output_config"]["format"]["schema"], ta.SCHEMA)
+
+    def test_covered_false_면_실패(self):
+        client, _ = _fake_client(self._payload(covered=False, key_points=[]))
+        with self.assertRaises(ta.GenerationError):
+            ta.generate(self.p, client)
+
+    def test_거절_끊김(self):
+        for stop in ("refusal", "max_tokens"):
+            client, _ = _fake_client(self._payload(), stop)
+            with self.assertRaises(ta.GenerationError):
+                ta.generate(self.p, client)
+
+    def test_마크다운에_쪽번호와_서명란(self):
+        m, _ = ta.validate(self._payload(), self.p.chunks)
+        md = ta.to_markdown(m, self.p)
+        self.assertIn(f"({self.p.chunks[0].page})", md)
+        self.assertIn("서명", md)
+        self.assertIn("정답", md)
+
+    def test_키_없으면_원문_발췌(self):
+        md = ta.to_markdown(ta.excerpt_material(self.p), self.p)
+        self.assertIn(self.p.chunks[0].text[:20], md)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -5,3 +5,4 @@ altair
 openpyxl
 xlrd
 odfpy
+anthropic>=2.14

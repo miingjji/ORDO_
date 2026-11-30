@@ -1,9 +1,10 @@
-"""인력 및 스케줄 관리: 월간 근무 스케줄표 · 매출 대비 인건비율. 근태·교대·시간대별 인력은 원본 데이터가 없어 안내만 보여 준다.
+"""인력 및 스케줄 관리: 월간 근무 스케줄표 · 일자별 적정 인력 판단 · 매출 대비 인건비율. 근태·교대·시간대별 인력은 원본 데이터가 없어 안내만 보여 준다.
 스케줄은 실제 스케줄 엑셀(2024-01~)을 `python -m labor` 로 정제한 값이다. 직원은 연봉이라 근무시간만, PT·PT리더는 시급×시간(+주휴)으로 비용을 낸다."""
 import streamlit as st
 
 import labor_data
 import sales_data
+import staffing_agent as sa
 from menu import Leaf
 from views import register
 from views.common import axis_chart, kpis, no_data, num_cols, won_short
@@ -11,7 +12,6 @@ from views.common import axis_chart, kpis, no_data, num_cols, won_short
 NEEDS = {
     "hr.punch": "출퇴근 기록에는 출퇴근 단말(근태 시스템)의 기록 데이터가 필요해요.",
     "hr.swap": "근무 교대 요청에는 직원 명단과 근무 배치 데이터가 필요해요.",
-    "hr.staffing": "시간대별 적정 인력은 시간대별 배치 인력 데이터가 있어야 비교할 수 있어요 (시간대별 매출은 매출 메뉴에 있어요).",
 }
 NOTE = ("수원점 실제 스케줄 엑셀(FOH·BK·FK, {a}~{b})을 읽은 값입니다. 평일 '+'는 휴게 2시간으로 계산했고, 대휴·연차·반차는 근무시간에 넣지 않았어요. "
         "원본은 `data/cleaned/스케줄/`에 있어요.")
@@ -90,3 +90,70 @@ def labor_ratio(leaf: Leaf):
     with tbl:
         st.dataframe(sm, hide_index=True, width="stretch", alt="월별 변동 인건비·인건비율표",
                      column_config=num_cols("PT(원)", "PT리더(원)", "합계(원)", "순매출(원)", "직원 근무시간(시간)"))
+
+
+MARK = {"부족": ":red-badge[:material/arrow_downward: 부족]", "여유": ":orange-badge[:material/arrow_upward: 여유]", "적정": "적정"}
+STATUS_COLOR = {"적정": "#1F3B5C", "부족": "#C0392B", "여유": "#D9822B"}
+
+
+def _staffing_chart(p, ym: str):
+    import altair as alt
+    import pandas as pd
+    d = p.copy()
+    d["날짜"] = pd.to_datetime(d["날짜"])
+    d = d[d["필요_중앙"].notna() | d["스케줄시간"].notna()]
+    x = alt.X("날짜:T", axis=alt.Axis(format="%m-%d", labelAngle=0, title=None))
+    band = alt.Chart(d).mark_area(color="#A7B1BE", opacity=0.35).encode(
+        x=x, y=alt.Y("필요_하한:Q", title="홀 근무시간(시간)"), y2="필요_상한:Q",
+        tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), alt.Tooltip("필요_하한:Q", format=",.0f", title="필요 하한"),
+                 alt.Tooltip("필요_상한:Q", format=",.0f", title="필요 상한")])
+    mid = alt.Chart(d).mark_line(color="#6E86A8", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
+    bars = alt.Chart(d[d["스케줄시간"].notna()]).mark_bar(size=9, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+        x=x, y="스케줄시간:Q",
+        color=alt.Color("판단:N", scale=alt.Scale(domain=list(STATUS_COLOR), range=list(STATUS_COLOR.values())),
+                        legend=alt.Legend(orient="top", title=None)),
+        tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "요일:N", alt.Tooltip("스케줄시간:Q", format=",.1f", title="스케줄(시간)"),
+                 alt.Tooltip("인원:Q", title="인원(명)"), alt.Tooltip("필요_중앙:Q", format=",.0f", title="필요(시간)"), "판단:N"])
+    st.altair_chart((band + mid + bars).properties(height=320, title=alt.TitleParams(f"{ym} 홀 근무시간 — 막대: 스케줄 · 띠: 필요 범위 · 점선: 필요 중앙",
+                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#2B2F36")),
+                    width="stretch", alt=f"{ym} 일자별 홀 스케줄 근무시간과 필요 범위")
+
+
+@register("hr.staffing")
+def staffing(leaf: Leaf):
+    if not labor_data.available():
+        return no_data(NO_FILES)
+    ms = sa.months()
+    st.caption(":material/psychology: 스케줄 에이전트의 판단 기준이에요. 그날의 **2주 전 매출 예측**으로 홀에 필요한 근무시간 범위를 내고, 스케줄상 근무시간이 "
+               "범위보다 적으면 '부족', 많으면 '여유'로 짚어요. 근무시간은 근무 코드의 실근무시간(휴게 제외) 합이고, 휴게 시간대는 현장 재량이라 보지 않아요.")
+    with st.container(key="filterbar"):
+        ym = st.selectbox("월", ms, index=len(ms) - 1, key="hr_staff_month")
+    p = sa.month_plan(ym)
+    v = p["판단"].value_counts()
+    need, sched = p["필요_중앙"].sum(skipna=True), p.loc[p["필요_중앙"].notna(), "스케줄시간"].sum(skipna=True)
+    kpis([("부족", f"{int(v.get('부족', 0))}일", None), ("여유", f"{int(v.get('여유', 0))}일", None), ("적정", f"{int(v.get('적정', 0))}일", None),
+          ("스케줄 / 필요 근무시간", f"{sched:,.0f} / {need:,.0f}시간", f"{(sched / need - 1) * 100:+.1f}%" if need else None)])
+    chart_tab, tbl_tab, how_tab = st.tabs([":material/bar_chart: 일자별", ":material/table: 표", ":material/fact_check: 기준과 검증"])
+    with chart_tab:
+        _staffing_chart(p, ym)
+        flagged = p[p["판단"].isin(["부족", "여유"])]
+        if flagged.empty:
+            st.info("이 달은 모든 날이 평소 범위 안이에요.", icon=":material/check_circle:")
+        else:
+            st.markdown("**에이전트가 짚은 날**")
+            for _, r in flagged.iterrows():
+                gap = r["스케줄시간"] - (r["필요_하한"] if r["판단"] == "부족" else r["필요_상한"])
+                st.markdown(f"- {MARK[r['판단']]} **{r['날짜']:%m/%d}({r['요일']})** 스케줄 {r['스케줄시간']:,.1f}시간 · {r['인원']:.0f}명 — "
+                            f"필요 범위 {r['필요_하한']:,.0f}~{r['필요_상한']:,.0f}시간보다 {abs(gap):,.1f}시간 {'적어요' if gap < 0 else '많아요'} "
+                            f"(예상 매출 {won_short(r['예상매출'])})")
+    with tbl_tab:
+        t = p.assign(**{"필요 범위(시간)": p.apply(lambda r: f"{r['필요_하한']:,.0f}~{r['필요_상한']:,.0f}" if r["필요_하한"] == r["필요_하한"] else "—", axis=1)})
+        t = t.rename(columns={"예상매출": "예상 매출(원)", "실제매출": "실제 매출(원)", "스케줄시간": "스케줄(시간)", "인원": "인원(명)"})
+        st.dataframe(t[["날짜", "요일", "예상 매출(원)", "필요 범위(시간)", "스케줄(시간)", "인원(명)", "판단", "실제 매출(원)"]], hide_index=True, width="stretch",
+                     alt=f"{ym} 일자별 적정 인력 판단표", column_config=num_cols("예상 매출(원)", "실제 매출(원)", "스케줄(시간)"))
+    with how_tab:
+        st.markdown("- **필요 근무시간** = a + b × 예상 매출(백만 원). 평일·토·일·공휴일 묶음마다 직전 12개월 스케줄과 매출로 맞춰요.\n"
+                    "- **범위** = 과거 2년 오차의 하위 10%~상위 10% 배율 (평일 0.81~1.25, 토 0.87~1.19, 일·공휴일 0.85~1.24).\n"
+                    "- **검증** (2024-10~2026-10, 730일): 일 홀 근무시간 오차(WAPE) **12.2%**. '같은 요일 최근 4주 그대로'는 15.2%. "
+                    "일·공휴일은 11.4% vs 21.5%로 크게 나아지고, 평일은 13.4% vs 13.3%로 같아요.\n"
+                    "- 기준은 '이 매장이 평소 이 매출에 배치하던 수준'이에요. 대기 시간·불만 같은 서비스 품질 자료가 없어서, 평소 수준 자체가 적정한지는 판단하지 못해요.")

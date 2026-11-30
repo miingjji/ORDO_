@@ -124,8 +124,10 @@ RAILS = (
                  ("hr-punch", "파트타임/정직원 출퇴근 기록", "hr.punch"),
                  ("hr-swap", "근무 교대 요청", "hr.swap")),
             _mid("인건비 분석",
-                 ("hr-staffing", "시간대별 적정 인력 배치", "hr.staffing"),
+                 ("hr-staffing", "일자별 적정 인력 판단", "hr.staffing"),
                  ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio")),
+            _mid("교육",
+                 ("hr-training", "1:1 교육자료 만들기", "hr.training")),
         )),
     )),
     Rail("settings", ":material/settings:", "설정/계정", (

@@ -105,7 +105,7 @@ def answer(prompt: str, ctx: AgentContext) -> str:
             msg += f"\n\n인력이 부족한 시간대: {', '.join(ctx.shortage_hours)}. 교대·보강이 필요할 수 있어요."
         else:
             msg += "\n\n시간대별 인력은 적정 수준이에요."
-        return msg + "\n\n교대는 '인력/스케줄 > 근무 교대 요청'에서 요청할 수 있어요."
+        return msg + "\n\n휴무·연차·단축은 '인력/스케줄 > 휴무·연차·단축 신청'에서 넣으면 에이전트가 승인·대체를 판단해 줘요."
 
     if "매출" in q and "이슈" not in q:
         return ctx.sales_note or "매출 정보가 아직 없어요."

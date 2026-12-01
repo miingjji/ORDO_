@@ -7,11 +7,11 @@ import sales_data
 import staffing_agent as sa
 from menu import Leaf
 from views import register
+from state import get_today
 from views.common import axis_chart, kpis, no_data, num_cols, won_short
 
 NEEDS = {
     "hr.punch": "출퇴근 기록에는 출퇴근 단말(근태 시스템)의 기록 데이터가 필요해요.",
-    "hr.swap": "근무 교대 요청에는 직원 명단과 근무 배치 데이터가 필요해요.",
 }
 NOTE = ("수원점 실제 스케줄 엑셀(FOH·BK·FK, {a}~{b})을 읽은 값입니다. 평일 '+'는 휴게 2시간으로 계산했고, 대휴·연차·반차는 근무시간에 넣지 않았어요. "
         "원본은 `data/cleaned/스케줄/`에 있어요.")
@@ -93,7 +93,7 @@ def labor_ratio(leaf: Leaf):
 
 
 MARK = {"부족": ":red-badge[:material/arrow_downward: 부족]", "여유": ":orange-badge[:material/arrow_upward: 여유]", "적정": "적정"}
-STATUS_COLOR = {"적정": "#1F3B5C", "부족": "#C0392B", "여유": "#D9822B"}
+STATUS_COLOR = {"적정": "#5B6CF7", "부족": "#E8507A", "여유": "#F09A30"}
 
 
 def _staffing_chart(p, ym: str):
@@ -103,11 +103,11 @@ def _staffing_chart(p, ym: str):
     d["날짜"] = pd.to_datetime(d["날짜"])
     d = d[d["필요_중앙"].notna() | d["스케줄시간"].notna()]
     x = alt.X("날짜:T", axis=alt.Axis(format="%m-%d", labelAngle=0, title=None))
-    band = alt.Chart(d).mark_area(color="#A7B1BE", opacity=0.35).encode(
+    band = alt.Chart(d).mark_area(color="#B9C2F8", opacity=0.4).encode(
         x=x, y=alt.Y("필요_하한:Q", title="홀 근무시간(시간)"), y2="필요_상한:Q",
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), alt.Tooltip("필요_하한:Q", format=",.0f", title="필요 하한"),
                  alt.Tooltip("필요_상한:Q", format=",.0f", title="필요 상한")])
-    mid = alt.Chart(d).mark_line(color="#6E86A8", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
+    mid = alt.Chart(d).mark_line(color="#7B55E0", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
     bars = alt.Chart(d[d["스케줄시간"].notna()]).mark_bar(size=9, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
         x=x, y="스케줄시간:Q",
         color=alt.Color("판단:N", scale=alt.Scale(domain=list(STATUS_COLOR), range=list(STATUS_COLOR.values())),
@@ -115,7 +115,7 @@ def _staffing_chart(p, ym: str):
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "요일:N", alt.Tooltip("스케줄시간:Q", format=",.1f", title="스케줄(시간)"),
                  alt.Tooltip("인원:Q", title="인원(명)"), alt.Tooltip("필요_중앙:Q", format=",.0f", title="필요(시간)"), "판단:N"])
     st.altair_chart((band + mid + bars).properties(height=320, title=alt.TitleParams(f"{ym} 홀 근무시간 — 막대: 스케줄 · 띠: 필요 범위 · 점선: 필요 중앙",
-                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#2B2F36")),
+                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#1E2340")),
                     width="stretch", alt=f"{ym} 일자별 홀 스케줄 근무시간과 필요 범위")
 
 
@@ -157,3 +157,65 @@ def staffing(leaf: Leaf):
                     "- **검증** (2024-10~2026-10, 730일): 일 홀 근무시간 오차(WAPE) **12.2%**. '같은 요일 최근 4주 그대로'는 15.2%. "
                     "일·공휴일은 11.4% vs 21.5%로 크게 나아지고, 평일은 13.4% vs 13.3%로 같아요.\n"
                     "- 기준은 '이 매장이 평소 이 매출에 배치하던 수준'이에요. 대기 시간·불만 같은 서비스 품질 자료가 없어서, 평소 수준 자체가 적정한지는 판단하지 못해요.")
+
+
+ACTION_BADGE = {"승인": ":green-badge[:material/check_circle: 승인 추천]", "승인+연장": ":green-badge[:material/more_time: 승인 + 근무 연장]",
+                "대체 후 승인": ":blue-badge[:material/swap_horiz: 대체 후 승인]", "보류": ":red-badge[:material/pause_circle: 보류 추천]",
+                "변경 없음": ":gray-badge[:material/remove: 변경 없음]"}
+
+
+def _decision_card(dec):
+    with st.container(border=True):
+        st.markdown(f"**:material/psychology: 에이전트 판단** {ACTION_BADGE[dec.action]}")
+        st.markdown(dec.reason)
+        if dec.rng:
+            _, lo, hi = dec.rng
+            kpis([("근무 코드", dec.shift or "—", f"{dec.lost_hours:,.1f}시간 빠짐"), ("그날 홀 근무시간", f"{dec.before:,.1f} → {dec.after:,.1f}시간", None),
+                  ("필요 범위", f"{lo:,.0f}~{hi:,.0f}시간", "2주 전 매출 예측 기준")])
+        for n in dec.notes:
+            st.caption(f":material/info: {n}")
+        if dec.candidates:
+            st.markdown("**대체 후보** (그날 쉬는 홀 인원 · 문제 표시가 적고 추가 비용이 적은 순)")
+            st.dataframe([{"이름": c.name, "구분": c.kind, "그 주 근무(시간)": c.week_hours, "이번 달 근무(시간)": c.month_hours,
+                           "추가 비용(원)": c.extra_cost, "주의": ", ".join(c.flags) or "없음"} for c in dec.candidates],
+                         hide_index=True, width="stretch", column_config=num_cols("그 주 근무(시간)", "이번 달 근무(시간)", "추가 비용(원)"))
+            st.caption("PT 추가 비용 = 시급 × 들어오는 시간 + 늘어나는 주휴. 직원은 연봉이라 월 174시간 전까지 0원, 넘으면 OT라 금액은 따로 확인해야 해요.")
+
+
+@register("hr.request")
+def requests(leaf: Leaf):
+    if not labor_data.available():
+        return no_data(NO_FILES)
+    ss = st.session_state
+    ss.setdefault("hr_requests", [])
+    rows = sa._foh_rows()
+    first, last = rows["date"].min(), rows["date"].max()
+    st.caption(":material/psychology: 홀 직원의 휴무·연차·대휴·근무 단축 신청을 넣으면, 스케줄 에이전트가 그날 빠지는 시간과 필요 근무시간 범위를 보고 "
+               f"**승인 / 근무 연장 / 대체 후 승인 / 보류** 중 하나를 골라 추천해요. 스케줄 자료는 {first:%Y-%m-%d}~{last:%Y-%m-%d}까지 있어요.")
+    with st.container(border=True):
+        c1, c2, c3, c4 = st.columns([2, 2, 2, 1.4])
+        day = c1.date_input("날짜", value=min(max(get_today(), first), last), min_value=first, max_value=last, key="hr_req_day")
+        names = sorted(rows[(rows["월"] == f"{day:%Y-%m}") & rows["집계"]]["이름"].unique())
+        name = c2.selectbox("이름", names, key="hr_req_name", help="고른 날짜가 속한 달의 홀 명단이에요.")
+        kind = c3.selectbox("종류", sa.REQUEST_KINDS, key="hr_req_kind")
+        cut = c4.number_input("단축(시간)", 0.5, 8.0, 2.0, 0.5, key="hr_req_cut", disabled=kind != "단축")
+        go = st.button("에이전트에게 판단 맡기기", type="primary", icon=":material/psychology:")
+    if go and name:
+        ss.hr_req_dec = sa.evaluate_request(name, day, kind, cut)
+    dec = ss.get("hr_req_dec")
+    if dec:
+        _decision_card(dec)
+        if dec.action != "변경 없음":
+            b1, b2, _ = st.columns([1, 1, 3])
+            if b1.button("승인", icon=":material/check:", key="hr_req_ok", width="stretch"):
+                ss.hr_requests.append({"날짜": dec.day, "이름": dec.name, "종류": dec.kind, "에이전트 추천": dec.action, "관리자 결정": "승인",
+                                       "대체": dec.candidates[0].name if dec.action == "대체 후 승인" else ""})
+                ss.hr_req_dec = None
+                st.rerun()
+            if b2.button("보류", icon=":material/pause:", key="hr_req_hold", width="stretch"):
+                ss.hr_requests.append({"날짜": dec.day, "이름": dec.name, "종류": dec.kind, "에이전트 추천": dec.action, "관리자 결정": "보류", "대체": ""})
+                ss.hr_req_dec = None
+                st.rerun()
+    if ss.hr_requests:
+        st.markdown("**처리한 신청** (이번 접속 동안만 보관돼요)")
+        st.dataframe(ss.hr_requests, hide_index=True, width="stretch")

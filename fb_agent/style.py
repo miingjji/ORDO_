@@ -33,7 +33,8 @@ CSS = f"""
 [data-testid="stHeader"] {{ background: transparent; }}
 
 /* ---- 여백: 본문을 넓게 쓰고 요소 사이를 띄운다 ---- */
-.stMainBlockContainer {{ padding: 4rem 3rem 4rem; max-width: 1680px; }}
+.stMainBlockContainer {{ padding: 2.75rem 2.5rem 3rem; max-width: 1680px; }}
+@media (max-width: 1440px) {{ .stMainBlockContainer {{ padding: 2rem 1.75rem 2.5rem; }} }}      /* 노트북(1366~1440): 위·옆 여백을 줄여 본문을 넓게 */
 .stMainBlockContainer > [data-testid="stVerticalBlock"] {{ gap: 1.25rem; }}      /* 화면 최상위만 (달력 같은 중첩 격자는 그대로) */
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: 0.45rem; }}
 [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {{ gap: 0.4rem; }}
@@ -61,7 +62,7 @@ h2, h3 {{ color: {HEADING}; letter-spacing: -0.015em; text-wrap: balance; }}
 [class*="st-key-kpi-"] [data-testid="stMetricLabel"] {{ color: {MUTED}; font-weight: 600; font-size: 0.87rem; justify-content: flex-start; }}
 [class*="st-key-kpi-"] [data-testid="stMetricValue"], [class*="st-key-kpi-"] [data-testid="stMetricDelta"] {{ justify-content: flex-start; }}
 [class*="st-key-kpi-"] [data-testid="stMetricDelta"] > div {{ white-space: normal; overflow: visible; text-overflow: clip; }}
-[class*="st-key-kpi-"] [data-testid="stMetricValue"] {{ color: {HEADING}; font-size: 1.75rem; letter-spacing: -0.02em; }}
+[class*="st-key-kpi-"] [data-testid="stMetricValue"] {{ color: {HEADING}; font-size: clamp(1.35rem, 1.75vw, 1.75rem); letter-spacing: -0.02em; }}   /* 노트북 폭에서 긴 숫자가 잘리지 않게 */
 .kpi-chip {{ display: inline-flex; align-items: center; justify-content: center; width: 2.1rem; height: 2.1rem; border-radius: 10px; }}
 .kpi-chip span {{ font-family: "Material Symbols Rounded", "Material Symbols Outlined"; font-size: 1.2rem; line-height: 1;
   font-weight: normal; font-variation-settings: "FILL" 0, "wght" 400; }}

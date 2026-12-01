@@ -132,7 +132,7 @@ def staffing(leaf: Leaf):
     v = p["판단"].value_counts()
     need, sched = p["필요_중앙"].sum(skipna=True), p.loc[p["필요_중앙"].notna(), "스케줄시간"].sum(skipna=True)
     kpis([("부족", f"{int(v.get('부족', 0))}일", None), ("여유", f"{int(v.get('여유', 0))}일", None), ("적정", f"{int(v.get('적정', 0))}일", None),
-          ("스케줄 / 필요 근무시간", f"{sched:,.0f} / {need:,.0f}시간", f"{(sched / need - 1) * 100:+.1f}%" if need else None)])
+          ("스케줄 근무시간", f"{sched:,.0f}시간", f"필요 {need:,.0f}시간 대비 {(sched / need - 1) * 100:+.1f}%" if need else None)])
     chart_tab, tbl_tab, how_tab = st.tabs([":material/bar_chart: 일자별", ":material/table: 표", ":material/fact_check: 기준과 검증"])
     with chart_tab:
         _staffing_chart(p, ym)

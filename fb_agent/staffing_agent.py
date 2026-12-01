@@ -239,8 +239,9 @@ def candidates(day: date, add_hours: float, exclude: str, rows: pd.DataFrame | N
     return out
 
 
-def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, dept: str = "FOH") -> Decision:
-    """신청을 관찰하고 행동을 고른다: 그 사람이 빠지면(또는 줄이면) 그날 홀 근무시간이 필요 범위 안인지 → 승인 / 연장 제안 / 대체 / 보류."""
+def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, dept: str = "FOH", adjust: dict | None = None) -> Decision:
+    """신청을 관찰하고 행동을 고른다: 그 사람이 빠지면(또는 줄이면) 그날 홀 근무시간이 필요 범위 안인지 → 승인 / 연장 제안 / 대체 / 보류.
+    adjust = 앞서 처리한 신청으로 바뀐 근무시간(날짜 → ±시간). 그날 상태에 먼저 반영한다."""
     rows = _foh_rows(dept)
     me = rows[(rows["이름"] == name) & (rows["date"] == day)]
     dec = Decision("변경 없음", "", name, day, kind)
@@ -251,7 +252,7 @@ def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, de
     dec.shift = str(r["원문"])
     dec.lost_hours = float(r["근무시간"]) if kind != "단축" else min(float(cut_hours), float(r["근무시간"]))
     hours, sales = daily_hours(dept), sales_history()
-    dec.before = float(hours["시간"].get(day, 0.0))
+    dec.before = float(hours["시간"].get(day, 0.0)) + float((adjust or {}).get(day, 0.0))
     dec.after = dec.before - dec.lost_hours
     model = fit(hours, sales, date(day.year, day.month, 1))
     fc = _sf().forecast(sales, day, horizon=HORIZON)
@@ -286,3 +287,65 @@ def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, de
         dec.reason = (f"빠지면 {dec.after:,.1f}시간으로 범위보다 {gap:,.1f}시간 모자라고, 그날 쉬는 사람이 "
                       + ("없어요." if not dec.candidates else "모두 주휴·OT·연속 근무 문제가 생겨요.") + " 다른 날로 조정을 권해요.")
     return dec
+
+
+# ---------------- 목표: 이 달 모든 영업일을 필요 범위 안으로 ----------------
+GOAL = "이 달 모든 영업일의 홀 근무시간을 필요 범위 안으로 유지"
+
+
+def apply_adjust(plan: pd.DataFrame, adjust: dict | None) -> pd.DataFrame:
+    """처리한 신청으로 바뀐 근무시간(날짜 → ±시간)을 스케줄에 반영해 판단을 다시 매긴다."""
+    p = plan.copy()
+    for d, delta in (adjust or {}).items():
+        m = p["날짜"] == d
+        if m.any() and p.loc[m, "스케줄시간"].notna().all():
+            p.loc[m, "스케줄시간"] = p.loc[m, "스케줄시간"] + delta
+    ok = p["필요_하한"].notna() & p["스케줄시간"].notna() & ~p["판단"].isin(["휴점", "스케줄 없음"])
+    p.loc[ok, "판단"] = [judge(h, (mid, lo, hi)) for h, mid, lo, hi in
+                        p.loc[ok, ["스케줄시간", "필요_중앙", "필요_하한", "필요_상한"]].itertuples(index=False)]
+    return p
+
+
+def goal_status(plan: pd.DataFrame) -> dict:
+    """{'부족': n, '여유': n, '적정': n, '판단': n, '달성': bool}."""
+    v = plan["판단"].value_counts()
+    judged = int(sum(v.get(k, 0) for k in STATUS))
+    return {"부족": int(v.get("부족", 0)), "여유": int(v.get("여유", 0)), "적정": int(v.get("적정", 0)),
+            "판단": judged, "달성": int(v.get("부족", 0)) == 0}
+
+
+def delta_if(dec: "Decision", follow: bool = True) -> float:
+    """이 신청을 처리했을 때 그날 홀 근무시간 변화. follow=True 면 에이전트 추천대로, False 면 '그냥 승인'."""
+    if dec.action == "변경 없음":
+        return 0.0
+    if not follow:
+        return -dec.lost_hours
+    if dec.action == "승인":
+        return -dec.lost_hours
+    if dec.action == "승인+연장":
+        return -dec.lost_hours + (dec.rng[1] - dec.after)       # 하한까지 연장
+    if dec.action == "대체 후 승인":
+        return 0.0                                              # 같은 근무 코드로 대체
+    return 0.0                                                  # 보류: 바뀌지 않음
+
+
+# ---------------- 검증: 추천을 따르면 목표를 지키는가 ----------------
+def request_backtest(ym: str, kind: str = "연차", dept: str = "FOH") -> pd.DataFrame:
+    """그 달 근무가 있는 사람·날마다 '그날 연차를 쓰겠다'는 가상의 신청을 하나씩 넣어 본다(한 번에 하나).
+    에이전트 추천대로 처리했을 때와 무조건 승인했을 때, 그날이 필요 범위 아래로 떨어지는지 비교한다."""
+    rows = _foh_rows(dept)
+    on = rows[(rows["월"] == ym) & rows["종류"].isin(["근무", "훈련"]) & rows["집계"]]
+    out = []
+    for _, r in on.iterrows():
+        dec = evaluate_request(r["이름"], r["date"], kind)
+        if dec.rng is None or dec.before is None:
+            continue
+        _, lo, hi = dec.rng
+        follow, naive = dec.before + delta_if(dec, True), dec.before + delta_if(dec, False)
+        out.append({"날짜": r["date"], "이름": r["이름"], "추천": dec.action, "신청 전 부족": dec.before < lo,
+                    "추천대로 부족": follow < lo - 1e-9, "그냥 승인 부족": naive < lo - 1e-9,
+                    "대체 비용": dec.candidates[0].extra_cost if dec.action == "대체 후 승인" else 0.0,
+                    "대체 주의": bool(dec.candidates[0].flags) if dec.action == "대체 후 승인" else False})
+    return pd.DataFrame(out)
+
+

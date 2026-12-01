@@ -21,19 +21,23 @@ ACTION = {"generate": (":green-badge[:material/check_circle: 생성]", "찾은 �
           "refuse": (":red-badge[:material/block: 생성 안 함]", "")}
 
 
-def _api_key() -> str | None:
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        return os.environ["ANTHROPIC_API_KEY"]
+def _secret(name: str) -> str | None:
+    if os.environ.get(name):
+        return os.environ[name]
     try:
-        return st.secrets.get("ANTHROPIC_API_KEY")
+        return st.secrets.get(name)
     except Exception:   # secrets 파일이 없으면 Streamlit 이 예외를 낸다
         return None
 
 
-@st.cache_resource
-def _client(key: str):
-    import anthropic
-    return anthropic.Anthropic(api_key=key)
+def _api_key() -> str | None:
+    """OpenRouter 키: 환경변수 → .streamlit/secrets.toml 순. 안내용 자리표시자('여기에')가 그대로면 키가 없는 것으로 본다."""
+    key = _secret("OPENROUTER_API_KEY")
+    return key if key and key.startswith("sk-or-") and "여기에" not in key else None
+
+
+def _model() -> str:
+    return _secret("OPENROUTER_MODEL") or ta.MODEL
 
 
 @st.cache_data
@@ -76,10 +80,10 @@ def training(leaf: Leaf):
     key = _api_key()
     roster, staff = _staff(get_today())
     st.caption(":material/menu_book: 관리자가 '누가 · 어떤 부분이 부족한지' 적으면, 에이전트가 그 역할의 매뉴얼 쪽을 찾아 1:1 교육자료를 만들어요. "
-               "매뉴얼에 없는 내용은 만들지 않고, 모든 항목에 매뉴얼 쪽번호를 붙여요. 직원 이름은 Claude 로 보내지 않아요.")
+               "매뉴얼에 없는 내용은 만들지 않고, 모든 항목에 매뉴얼 쪽번호를 붙여요. 직원 이름은 LLM 으로 보내지 않아요.")
     if not key:
-        st.info("Claude API 키(ANTHROPIC_API_KEY)가 없어 교육자료를 생성하지 않고, 찾은 매뉴얼 원문만 모아 보여 드려요. "
-                "Streamlit secrets 나 환경변수에 키를 넣으면 생성돼요.", icon=":material/key_off:")
+        st.info("OpenRouter API 키(OPENROUTER_API_KEY)가 없어 교육자료를 생성하지 않고, 찾은 매뉴얼 원문만 모아 보여 드려요. "
+                "fb_agent/.streamlit/secrets.toml 에 키를 넣으면 생성돼요.", icon=":material/key_off:")
 
     st.pills("예시", EXAMPLES, key="tr_example", on_change=_use_example, label_visibility="collapsed")
     with st.form("tr_form", border=False):
@@ -94,7 +98,7 @@ def training(leaf: Leaf):
             if key:
                 with st.spinner("매뉴얼을 근거로 교육자료를 만드는 중… (30초~1분)"):
                     try:
-                        material, dropped = ta.generate(p, _client(key))
+                        material, dropped = ta.generate(p, key, _model())
                         ss.tr_result = (ta.to_markdown(material, p), dropped, True)
                     except ta.GenerationError as e:
                         ss.tr_error = str(e)

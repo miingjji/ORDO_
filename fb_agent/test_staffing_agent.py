@@ -93,3 +93,24 @@ class RequestTest(unittest.TestCase):
             d = sa.evaluate_request(r["이름"], r["date"], "연차")
             self.assertIn(d.action, {"승인", "승인+연장", "대체 후 승인", "보류"})
             self.assertAlmostEqual(d.after, d.before - d.lost_hours)
+
+
+class GoalTest(unittest.TestCase):
+    def _plan(self):
+        d = [date(2026, 11, 2), date(2026, 11, 3), date(2026, 11, 4)]
+        return pd.DataFrame({"날짜": d, "스케줄시간": [40.0, 30.0, None], "필요_중앙": [40.0, 40.0, 40.0],
+                             "필요_하한": [32.0, 32.0, 32.0], "필요_상한": [50.0, 50.0, 50.0], "판단": ["적정", "부족", "스케줄 없음"]})
+
+    def test_처리한_신청을_반영해_다시_판단(self):
+        p = sa.apply_adjust(self._plan(), {date(2026, 11, 2): -9.5, date(2026, 11, 3): +4.0, date(2026, 11, 4): -5.0})
+        self.assertEqual(list(p["판단"]), ["부족", "적정", "스케줄 없음"])
+        g = sa.goal_status(p)
+        self.assertEqual((g["부족"], g["판단"], g["달성"]), (1, 2, False))
+
+    def test_추천대로_vs_그냥_승인(self):
+        dec = sa.Decision("대체 후 승인", "", "가", date(2026, 11, 2), "연차", lost_hours=9.5, before=40.0, after=30.5, rng=(40, 32, 50))
+        self.assertEqual((sa.delta_if(dec), sa.delta_if(dec, follow=False)), (0.0, -9.5))
+        dec.action = "승인+연장"
+        self.assertAlmostEqual(dec.before + sa.delta_if(dec), 32.0)      # 하한까지 연장
+        dec.action = "보류"
+        self.assertEqual(sa.delta_if(dec), 0.0)

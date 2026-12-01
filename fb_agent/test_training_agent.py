@@ -86,13 +86,13 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(any("명단에 없어요" in n for n in p2.notes))
 
 
-def _fake_client(payload, stop="end_turn"):
+def _fake_post(payload, status=200, finish="stop"):
     sent = {}
 
-    def create(**kw):
-        sent.update(kw)
-        return SimpleNamespace(stop_reason=stop, content=[SimpleNamespace(type="text", text=json.dumps(payload, ensure_ascii=False))])
-    return SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(create=create))), sent
+    def post(url, headers, body):
+        sent.update(url=url, headers=headers, body=body)
+        return status, {"choices": [{"finish_reason": finish, "message": {"content": json.dumps(payload, ensure_ascii=False)}}]}
+    return post, sent
 
 
 class GenerateTest(unittest.TestCase):
@@ -109,25 +109,26 @@ class GenerateTest(unittest.TestCase):
         return d
 
     def test_근거_없는_항목은_버리고_이름은_보내지_않는다(self):
-        client, sent = _fake_client(self._payload())
-        m, dropped = ta.generate(self.p, client)
+        post, sent = _fake_post(self._payload())
+        m, dropped = ta.generate(self.p, "sk-or-test", post=post)
         self.assertEqual(dropped, 1)
         self.assertEqual([k["text"] for k in m["key_points"]], ["짜사이는 우측 상단"])
-        prompt = sent["messages"][0]["content"] + sent["system"]
+        prompt = json.dumps(sent["body"]["messages"], ensure_ascii=False)
         self.assertNotIn("김민수", prompt)
-        self.assertEqual(sent["model"], "claude-opus-5-5")
-        self.assertEqual(sent["output_config"]["format"]["schema"], ta.SCHEMA)
+        self.assertEqual(sent["url"], ta.OPENROUTER_URL)
+        self.assertEqual(sent["headers"]["Authorization"], "Bearer sk-or-test")
+        self.assertEqual(sent["body"]["model"], ta.MODEL)
+        self.assertEqual(sent["body"]["response_format"]["json_schema"]["schema"], ta.SCHEMA)
 
     def test_covered_false_면_실패(self):
-        client, _ = _fake_client(self._payload(covered=False, key_points=[]))
+        post, _ = _fake_post(self._payload(covered=False, key_points=[]))
         with self.assertRaises(ta.GenerationError):
-            ta.generate(self.p, client)
+            ta.generate(self.p, "k", post=post)
 
-    def test_거절_끊김(self):
-        for stop in ("refusal", "max_tokens"):
-            client, _ = _fake_client(self._payload(), stop)
+    def test_끊김과_HTTP_오류(self):
+        for post, _ in (_fake_post(self._payload(), finish="length"), _fake_post({}, status=401), _fake_post({}, status=402)):
             with self.assertRaises(ta.GenerationError):
-                ta.generate(self.p, client)
+                ta.generate(self.p, "k", post=post)
 
     def test_마크다운에_쪽번호와_서명란(self):
         m, _ = ta.validate(self._payload(), self.p.chunks)
@@ -135,6 +136,11 @@ class GenerateTest(unittest.TestCase):
         self.assertIn(f"({self.p.chunks[0].page})", md)
         self.assertIn("서명", md)
         self.assertIn("정답", md)
+
+    def test_울타리_친_JSON도_읽는다(self):
+        self.assertEqual(ta.parse_json('설명\n```json\n{"a": 1}\n```'), {"a": 1})
+        self.assertEqual(ta.parse_json('앞말 {"a": 2} 뒷말'), {"a": 2})
+        self.assertIsNone(ta.parse_json("JSON 없음"))
 
     def test_키_없으면_원문_발췌(self):
         md = ta.to_markdown(ta.excerpt_material(self.p), self.p)

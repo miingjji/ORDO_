@@ -164,10 +164,41 @@ ACTION_BADGE = {"승인": ":green-badge[:material/check_circle: 승인 추천]",
                 "변경 없음": ":gray-badge[:material/remove: 변경 없음]"}
 
 
-def _decision_card(dec):
+@st.cache_data(show_spinner=False)
+def _plan(ym: str):
+    return sa.month_plan(ym)
+
+
+def _goal_card(ym: str, adjust: dict, n_done: int):
+    g = sa.goal_status(sa.apply_adjust(_plan(ym), adjust))
+    with st.container(border=True):
+        st.markdown(f"**:material/flag: 에이전트 목표** · {ym} — {sa.GOAL}")
+        kpis([("목표 달성", "달성" if g["달성"] else "미달성", f"판단한 영업일 {g['판단']}일"),
+              ("부족한 날", f"{g['부족']}일", "처리한 신청 반영"), ("여유 있는 날", f"{g['여유']}일", None),
+              ("처리한 신청", f"{n_done}건", "이번 접속")])
+
+
+def _goal_effect(dec, ym: str, adjust: dict):
+    """이 신청을 추천대로 처리할 때 / 그냥 승인할 때 이 달 부족한 날 수."""
+    base = _plan(ym)
+    now = sa.goal_status(sa.apply_adjust(base, adjust))["부족"]
+    def after(follow):
+        a = dict(adjust)
+        a[dec.day] = a.get(dec.day, 0.0) + sa.delta_if(dec, follow)
+        return sa.goal_status(sa.apply_adjust(base, a))["부족"]
+    f, n = after(True), after(False)
+    msg = f"추천대로 처리하면 이 달 부족한 날 **{now} → {f}일**"
+    if n != f:
+        msg += f" · 그냥 승인하면 **{n}일**"
+    st.markdown(f":material/flag: {msg}")
+
+
+def _decision_card(dec, ym: str | None = None, adjust: dict | None = None):
     with st.container(border=True):
         st.markdown(f"**:material/psychology: 에이전트 판단** {ACTION_BADGE[dec.action]}")
         st.markdown(dec.reason)
+        if ym and dec.action != "변경 없음" and dec.rng:
+            _goal_effect(dec, ym, adjust or {})
         if dec.rng:
             _, lo, hi = dec.rng
             kpis([("근무 코드", dec.shift or "—", f"{dec.lost_hours:,.1f}시간 빠짐"), ("그날 홀 근무시간", f"{dec.before:,.1f} → {dec.after:,.1f}시간", None),
@@ -188,6 +219,7 @@ def requests(leaf: Leaf):
         return no_data(NO_FILES)
     ss = st.session_state
     ss.setdefault("hr_requests", [])
+    ss.setdefault("hr_adjust", {})       # 처리한 신청으로 바뀐 근무시간: 날짜 → ±시간 (이번 접속 동안)
     rows = sa._foh_rows()
     first, last = rows["date"].min(), rows["date"].max()
     st.caption(":material/psychology: 홀 직원의 휴무·연차·대휴·근무 단축 신청을 넣으면, 스케줄 에이전트가 그날 빠지는 시간과 필요 근무시간 범위를 보고 "
@@ -200,14 +232,16 @@ def requests(leaf: Leaf):
         kind = c3.selectbox("종류", sa.REQUEST_KINDS, key="hr_req_kind")
         cut = c4.number_input("단축(시간)", 0.5, 8.0, 2.0, 0.5, key="hr_req_cut", disabled=kind != "단축")
         go = st.button("에이전트에게 판단 맡기기", type="primary", icon=":material/psychology:")
+    _goal_card(f"{day:%Y-%m}", ss.hr_adjust, len(ss.hr_requests))
     if go and name:
-        ss.hr_req_dec = sa.evaluate_request(name, day, kind, cut)
+        ss.hr_req_dec = sa.evaluate_request(name, day, kind, cut, adjust=ss.hr_adjust)
     dec = ss.get("hr_req_dec")
     if dec:
-        _decision_card(dec)
+        _decision_card(dec, f"{dec.day:%Y-%m}", ss.hr_adjust)
         if dec.action != "변경 없음":
             b1, b2, _ = st.columns([1, 1, 3])
             if b1.button("승인", icon=":material/check:", key="hr_req_ok", width="stretch"):
+                ss.hr_adjust[dec.day] = ss.hr_adjust.get(dec.day, 0.0) + sa.delta_if(dec, follow=dec.action != "보류")   # 보류 추천을 승인하면 그냥 승인과 같다
                 ss.hr_requests.append({"날짜": dec.day, "이름": dec.name, "종류": dec.kind, "에이전트 추천": dec.action, "관리자 결정": "승인",
                                        "대체": dec.candidates[0].name if dec.action == "대체 후 승인" else ""})
                 ss.hr_req_dec = None

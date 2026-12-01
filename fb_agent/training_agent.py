@@ -3,8 +3,8 @@
 관리자가 "김OO 알바생, 서버인데 스탠바이 때 짜사이 위치를 자주 틀려. 보완 교육자료 만들어 줘"처럼 요청하면
 1) 요청을 읽어 대상·역할·부족한 점을 뽑고  2) 그 역할에 해당하는 매뉴얼 쪽에서 관련 부분을 찾은 뒤(RAG)
 3) 에이전트가 행동을 고른다 — 되묻기 / 매뉴얼에 없어 거절 / 형식(멘트 연습·체크리스트·퀴즈)을 골라 생성.
-4) 생성은 Claude API 가 찾은 매뉴얼 조각만 근거로 하고, 모든 항목에 근거 조각 id 를 붙인다(없는 id 는 버린다).
-   Claude 도 발췌가 요청을 다루는지(covered) 한 번 더 판단한다 — 매뉴얼에 없는 내용을 지어내지 않게 하는 두 번째 관문.
+4) 생성은 LLM(OpenRouter 경유, 기본 Claude)이 찾은 매뉴얼 조각만 근거로 하고, 모든 항목에 근거 조각 id 를 붙인다(없는 id 는 버린다).
+   LLM 도 발췌가 요청을 다루는지(covered) 한 번 더 판단한다 — 매뉴얼에 없는 내용을 지어내지 않게 하는 두 번째 관문.
 
 역할 연결(사용자 결정 2026-11-30): STEP1 안내 = 캐셔+서버, STEP2 주문 = 서버, STEP3 메뉴 제공·BAR = 러너,
 STEP5 결제·SPG(안내 컨트롤러·캐셔 업무) = 캐셔, STEP4 중간 서비스·클리닝·Ⅱ. 서비스 = 공통.
@@ -24,7 +24,8 @@ from pathlib import Path
 MANUAL_PATH = Path(__file__).resolve().parent.parent / "docs" / "매뉴얼_텍스트.md"
 ROLES = ("캐셔", "서버", "러너")
 COMMON = "공통"
-MODEL = "claude-opus-5-5"
+MODEL = "nvidia/nemotron-3.5-super-vl:free"   # OpenRouter 무료 모델 (사용자 결정 2026-12-01: 무료). 실제 생성 확인한 모델. secrets 의 OPENROUTER_MODEL 로 바꿀 수 있다
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 TOP_K = 5             # 생성에 넘기는 매뉴얼 조각 수
 MIN_COVERAGE = 0.6    # 부족한 점 낱말(idf 가중) 중 관련 조각에 들어 있는 비율이 이보다 낮으면 '매뉴얼에 없음'
 NEW_HIRE_DAYS = 15    # 홀 근무일이 이 이하이면 신입으로 본다
@@ -327,7 +328,7 @@ def plan(request: str, *, roster: list[str] | None = None, staff: dict[str, Staf
     return p
 
 
-# ---------------- 생성 (Claude API) ----------------
+# ---------------- 생성 (OpenRouter 채팅 완성 API) ----------------
 def _items(*props: str) -> dict:
     return {"type": "array", "items": {"type": "object", "properties": {k: {"type": "string"} for k in props},
                                        "required": list(props), "additionalProperties": False}}
@@ -376,7 +377,7 @@ class GenerationError(Exception):
 def validate(data: dict, chunks: list[Chunk]) -> tuple[dict, int]:
     """근거 id 가 발췌에 없는 항목을 버린다. (정리된 자료, 버린 항목 수)."""
     if not data.get("covered", True):
-        raise GenerationError("Claude 가 찾은 매뉴얼 부분이 요청한 내용을 다루지 않는다고 판단했어요. 매뉴얼에 있는 업무 이름으로 다시 적어 주세요.")
+        raise GenerationError("LLM 이 찾은 매뉴얼 부분이 요청한 내용을 다루지 않는다고 판단했어요. 매뉴얼에 있는 업무 이름으로 다시 적어 주세요.")
     ok = {c.id for c in chunks}
     dropped = 0
     out = dict(data)
@@ -389,39 +390,57 @@ def validate(data: dict, chunks: list[Chunk]) -> tuple[dict, int]:
     return out, dropped
 
 
-def generate(p: Plan, client) -> tuple[dict, int]:
-    """Claude 로 자료를 만든다. client 는 anthropic.Anthropic (테스트에서는 같은 모양의 가짜)."""
-    import anthropic
+def _post(url: str, headers: dict, body: dict, timeout: int = 180) -> tuple[int, dict]:
+    import requests
+    r = requests.post(url, headers=headers, json=body, timeout=timeout)
     try:
-        resp = client.beta.messages.create(
-            model=MODEL, max_tokens=16000,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}},
-            system=SYSTEM, messages=[{"role": "user", "content": build_prompt(p)}])
-    except anthropic.AuthenticationError:
-        raise GenerationError("API 키가 올바르지 않아요. Streamlit secrets 의 ANTHROPIC_API_KEY 를 확인해 주세요.")
-    except anthropic.RateLimitError:
-        raise GenerationError("요청이 많아 잠시 막혔어요. 1분쯤 뒤에 다시 시도해 주세요.")
-    except anthropic.APIStatusError as e:
-        raise GenerationError(f"Claude API 오류({e.status_code}): {e.message}")
-    except anthropic.APIConnectionError:
-        raise GenerationError("Claude API 에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.")
-    if resp.stop_reason == "refusal":
-        raise GenerationError("Claude 가 이 요청을 거절했어요. 요청 문장을 바꿔 다시 시도해 주세요.")
-    if resp.stop_reason == "max_tokens":
+        return r.status_code, r.json()
+    except ValueError:
+        return r.status_code, {}
+
+
+HTTP_ERRORS = {401: "OpenRouter 키가 올바르지 않아요. .streamlit/secrets.toml 의 OPENROUTER_API_KEY 를 확인해 주세요.",
+               402: "OpenRouter 크레딧이 모자라요. openrouter.ai 에서 잔액을 확인해 주세요.",
+               429: "요청이 많아 잠시 막혔어요. 1분쯤 뒤에 다시 시도해 주세요."}
+
+
+def generate(p: Plan, api_key: str, model: str = MODEL, post=_post) -> tuple[dict, int]:
+    """OpenRouter(채팅 완성 API)로 자료를 만든다. 답은 SCHEMA 형식의 JSON 으로 받는다. post 는 테스트에서 가짜로 바꾼다."""
+    body = {"model": model, "max_tokens": 8000,
+            "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": build_prompt(p)}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "training_material", "strict": True, "schema": SCHEMA}}}
+    # 무료 모델 서버는 형식 강제를 지원하지 않는 곳이 많아 강제하지 않는다(require_parameters 를 켜면 404).
+    # 대신 답에서 JSON 을 골라 읽고(parse_json), validate 가 근거 없는 항목을 버린다.
+    try:
+        status, data = post(OPENROUTER_URL, {"Authorization": f"Bearer {api_key}", "X-Title": "F&B Pilot"}, body)
+    except Exception as e:      # 연결 실패·시간 초과
+        raise GenerationError(f"OpenRouter 에 연결하지 못했어요 ({type(e).__name__}). 인터넷 연결을 확인해 주세요.")
+    if status != 200 or "error" in data:
+        msg = (data.get("error") or {}).get("message", "") if isinstance(data.get("error"), dict) else str(data.get("error", ""))
+        raise GenerationError(HTTP_ERRORS.get(status, f"OpenRouter 오류({status}): {msg[:200]}"))
+    choice = (data.get("choices") or [{}])[0]
+    if choice.get("finish_reason") == "length":
         raise GenerationError("자료가 너무 길어져 중간에 끊겼어요. 부족한 점을 하나로 좁혀 다시 요청해 주세요.")
-    text = next((b.text for b in resp.content if getattr(b, "type", "") == "text"), "")
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError:
-        raise GenerationError("생성 결과를 읽지 못했어요. 다시 시도해 주세요.")
-    return validate(data, p.chunks)
+    material = parse_json((choice.get("message") or {}).get("content") or "")
+    if not isinstance(material, dict):
+        raise GenerationError("생성 결과를 읽지 못했어요(형식이 맞지 않음). 다시 시도해 주세요.")
+    return validate(material, p.chunks)
+
+
+def parse_json(text: str):
+    """모델 답에서 JSON 객체를 꺼낸다: 그대로 → ```json 울타리 안 → 첫 '{' 부터 마지막 '}' 까지."""
+    for cand in (text, *re.findall(r"```(?:json)?\s*(.*?)```", text, flags=re.S), text[text.find("{"): text.rfind("}") + 1]):
+        try:
+            return json.loads(cand)
+        except (json.JSONDecodeError, TypeError):
+            continue
+    return None
 
 
 def excerpt_material(p: Plan) -> dict:
     """API 키가 없을 때: 생성 없이 찾은 매뉴얼 원문을 그대로 묶는다."""
     return {"title": f"{p.role or '공통'} 보완 교육 — 매뉴얼 원문 발췌", "goals": [], "key_points": [], "practice": [], "quiz": [],
-            "coach_tip": "Claude API 키가 없어 교육자료를 생성하지 않고, 관련 매뉴얼 원문만 모았어요.",
+            "coach_tip": "OpenRouter API 키가 없어 교육자료를 생성하지 않고, 관련 매뉴얼 원문만 모았어요.",
             "excerpts": [{"source": c.id, "title": c.title, "text": c.text} for c in p.chunks]}
 
 

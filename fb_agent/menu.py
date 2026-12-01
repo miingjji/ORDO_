@@ -122,7 +122,7 @@ RAILS = (
             _mid("근태 및 스케줄",
                  ("hr-schedule", "월간 근무 스케줄표", "hr.schedule"),
                  ("hr-punch", "파트타임/정직원 출퇴근 기록", "hr.punch"),
-                 ("hr-swap", "근무 교대 요청", "hr.swap")),
+                 ("hr-swap", "휴무·연차·단축 신청", "hr.request")),
             _mid("인건비 분석",
                  ("hr-staffing", "일자별 적정 인력 판단", "hr.staffing"),
                  ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio")),

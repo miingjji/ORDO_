@@ -50,3 +50,46 @@ class RealDataTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CandidateTest(unittest.TestCase):
+    def _rows(self):
+        day = date(2026, 11, 18)
+        mon = day - timedelta(days=day.weekday())
+        recs = []
+        def add(name, kind, d, k, h):
+            recs.append({"이름": name, "구분": kind, "date": d, "날짜": f"{d}", "월": f"{d:%Y-%m}", "종류": k, "근무시간": h, "집계": True})
+        add("가", "PT", day, "휴무", 0.0)          # 그 주 10시간 → 9.5 더하면 주휴 생김
+        add("가", "PT", mon, "근무", 10.0)
+        add("나", "PT", day, "휴무", 0.0)          # 그 주 20시간 → 이미 주휴 있음
+        add("나", "PT", mon, "근무", 20.0)
+        add("다", "직원", day, "휴무", 0.0)        # 이번 달 170시간 → OT
+        add("다", "직원", date(2026, 11, 2), "근무", 170.0)
+        add("라", "PT", day, "연차", 0.0)          # 휴무가 아니면 후보 아님
+        return pd.DataFrame(recs), day
+
+    def test_문제_적은_순(self):
+        rows, day = self._rows()
+        cs = sa.candidates(day, 9.5, exclude="X", rows=rows)
+        self.assertEqual([c.name for c in cs], ["나", "가", "다"])
+        self.assertEqual(cs[1].flags, ["주휴 새로 생김"])
+        self.assertTrue(cs[2].flags[0].startswith("월 174시간 초과"))
+        self.assertIsNone(cs[2].extra_cost)
+        # 나: 20h → 29.5h, 주휴 4 → 5.9h
+        self.assertAlmostEqual(cs[0].extra_cost, 9.5 * 10400 + (29.5 / 40 * 8 - 20 / 40 * 8) * 10400)
+
+
+@unittest.skipUnless(labor_data.available(), "스케줄 정제 파일 없음")
+class RequestTest(unittest.TestCase):
+    def test_근무_없는_날은_변경_없음(self):
+        rows = sa._foh_rows()
+        off = rows[(rows["종류"] == "휴무") & rows["집계"]].iloc[-1]
+        self.assertEqual(sa.evaluate_request(off["이름"], off["date"], "휴무").action, "변경 없음")
+
+    def test_판단은_다섯_가지_중_하나(self):
+        rows = sa._foh_rows()
+        on = rows[(rows["종류"] == "근무") & rows["집계"] & (rows["월"] == sa.months()[-1])].head(6)
+        for _, r in on.iterrows():
+            d = sa.evaluate_request(r["이름"], r["date"], "연차")
+            self.assertIn(d.action, {"승인", "승인+연장", "대체 후 승인", "보류"})
+            self.assertAlmostEqual(d.after, d.before - d.lost_hours)

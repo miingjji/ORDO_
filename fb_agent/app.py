@@ -22,7 +22,7 @@ page = st.navigation(list(pages.values()), position="hidden")   # 메뉴는 nav_
 if current_user() is None:      # 처음 접속하면 로그인 화면만 보여 준다
     render_login()
     st.stop()
-st.logo(str(ASSETS / "logo.svg"), size="large")
+st.logo(str(ASSETS / "logo-on-light.svg"), size="large")   # 사이드바가 밝은 면이라 어두운 글자 로고
 apply_pending_navigation()
 
 leaf_id = current_leaf_id(page)

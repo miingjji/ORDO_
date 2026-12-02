@@ -93,7 +93,7 @@ def labor_ratio(leaf: Leaf):
 
 
 MARK = {"부족": ":red-badge[:material/arrow_downward: 부족]", "여유": ":orange-badge[:material/arrow_upward: 여유]", "적정": "적정"}
-STATUS_COLOR = {"적정": "#5B6CF7", "부족": "#E8507A", "여유": "#F09A30"}
+STATUS_COLOR = {"적정": "#1F3B5C", "부족": "#C0392B", "여유": "#D9822B"}
 
 
 def _staffing_chart(p, ym: str):
@@ -103,11 +103,11 @@ def _staffing_chart(p, ym: str):
     d["날짜"] = pd.to_datetime(d["날짜"])
     d = d[d["필요_중앙"].notna() | d["스케줄시간"].notna()]
     x = alt.X("날짜:T", axis=alt.Axis(format="%m-%d", labelAngle=0, title=None))
-    band = alt.Chart(d).mark_area(color="#B9C2F8", opacity=0.4).encode(
+    band = alt.Chart(d).mark_area(color="#A7B1BE", opacity=0.35).encode(
         x=x, y=alt.Y("필요_하한:Q", title="홀 근무시간(시간)"), y2="필요_상한:Q",
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), alt.Tooltip("필요_하한:Q", format=",.0f", title="필요 하한"),
                  alt.Tooltip("필요_상한:Q", format=",.0f", title="필요 상한")])
-    mid = alt.Chart(d).mark_line(color="#7B55E0", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
+    mid = alt.Chart(d).mark_line(color="#6E86A8", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
     bars = alt.Chart(d[d["스케줄시간"].notna()]).mark_bar(size=9, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
         x=x, y="스케줄시간:Q",
         color=alt.Color("판단:N", scale=alt.Scale(domain=list(STATUS_COLOR), range=list(STATUS_COLOR.values())),
@@ -115,7 +115,7 @@ def _staffing_chart(p, ym: str):
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "요일:N", alt.Tooltip("스케줄시간:Q", format=",.1f", title="스케줄(시간)"),
                  alt.Tooltip("인원:Q", title="인원(명)"), alt.Tooltip("필요_중앙:Q", format=",.0f", title="필요(시간)"), "판단:N"])
     st.altair_chart((band + mid + bars).properties(height=320, title=alt.TitleParams(f"{ym} 홀 근무시간 — 막대: 스케줄 · 띠: 필요 범위 · 점선: 필요 중앙",
-                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#1E2340")),
+                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#2B2F36")),
                     width="stretch", alt=f"{ym} 일자별 홀 스케줄 근무시간과 필요 범위")
 
 

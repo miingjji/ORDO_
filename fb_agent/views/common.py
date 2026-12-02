@@ -84,7 +84,7 @@ def iso(df, col: str = "date"):
     return out
 
 
-CHART_COLORS = ["#5B6CF7", "#2BB3E0", "#9B6BF0", "#F09A30", "#E8507A", "#1FA97A", "#A9AFC9", "#2E3350"]   # Peoplo 느낌 (config.toml 과 같은 순서)
+CHART_COLORS = ["#1F3B5C", "#6E86A8", "#0B1F3A", "#A7B1BE", "#2B2F36", "#8E9CB0", "#3E5C84", "#C3CAD4"]
 
 
 def axis_chart(kind: str, data, *, x: str | None = None, y=None, x_label: str | None = None, y_label: str | None = None, alt_text: str,
@@ -104,9 +104,9 @@ def axis_chart(kind: str, data, *, x: str | None = None, y=None, x_label: str | 
     title = None
     if year and temporal:
         y1, y2 = df[x].min().year, df[x].max().year
-        title = alt.TitleParams(f"{y1}년" if y1 == y2 else f"{y1}년 ~ {y2}년", anchor="start", fontSize=13, fontWeight=600, color="#1E2340", offset=8)
+        title = alt.TitleParams(f"{y1}년" if y1 == y2 else f"{y1}년 ~ {y2}년", anchor="start", fontSize=13, fontWeight=600, color="#2B2F36", offset=8)
     elif isinstance(year, str):
-        title = alt.TitleParams(year, anchor="start", fontSize=13, fontWeight=600, color="#1E2340", offset=8)
+        title = alt.TitleParams(year, anchor="start", fontSize=13, fontWeight=600, color="#2B2F36", offset=8)
     axis = alt.Axis(labelAngle=0, labelOverlap=True, title=x_label, **({"format": "%m-%d"} if temporal else {}))
     enc_x = alt.X(f"{x}:T" if temporal else f"{x}:N", axis=axis, **({} if temporal else {"sort": order}))
     enc_y = alt.Y("값:Q", axis=alt.Axis(format=",.0f", title=y_label), **({"stack": None} if not stack and len(ys) > 1 and kind == "bar" else {}))

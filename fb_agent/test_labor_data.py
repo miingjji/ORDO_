@@ -28,11 +28,12 @@ class LaborDataTest(unittest.TestCase):
         self.assertNotIn("인건비(원)", s.columns)
         self.assertNotIn("PT", set(s["직급"]))
 
-    def test_월별_요약은_스케줄이_있는_달만이고_매출_없는_달은_비율이_비어_있다(self):
+    def test_월별_요약은_스케줄이_있는_달만이고_매출이_있는_달은_비율이_계산된다(self):
         sm = L.month_summary(sales_data.monthly(sales_data.last_date(), 48))
         self.assertEqual(sm["월"].tolist(), L.months())
-        last = sm[sm["월"] == "2026-11"].iloc[0]
-        self.assertTrue(last["변동 인건비율(%)"] != last["변동 인건비율(%)"])    # NaN
+        last = sm[sm["월"] == "2026-11"].iloc[0]                              # 11월 매출이 들어와 비율이 계산된다 (매출이 없던 때는 NaN)
+        self.assertGreater(last["순매출(원)"], 0)
+        self.assertAlmostEqual(last["변동 인건비율(%)"], last["합계(원)"] / last["순매출(원)"] * 100, delta=0.05)
         ok = sm[sm["월"] == "2026-03"].iloc[0]
         self.assertAlmostEqual(ok["변동 인건비율(%)"], ok["합계(원)"] / ok["순매출(원)"] * 100, delta=0.05)
 

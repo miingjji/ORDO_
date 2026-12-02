@@ -49,7 +49,7 @@ class Aggregates(unittest.TestCase):
 @unittest.skipUnless(HAS, "집계 표가 없음 (python -m prep.sales_aggregates)")
 class RealSales(unittest.TestCase):
     def test_period_and_business_days(self):
-        self.assertEqual((sd.first_date(), sd.last_date()), (date(2024, 1, 2), date(2026, 10, 30)))
+        self.assertEqual((sd.first_date(), sd.last_date()), (date(2024, 1, 2), date(2026, 11, 30)))
         self.assertEqual(len(sd.daily(date(2024, 1, 1), date(2026, 9, 30))), 965)
 
     def test_daily_matches_pos_and_receipts_within_a_tiny_gap(self):
@@ -72,7 +72,7 @@ class RealSales(unittest.TestCase):
         self.assertTrue(sd.receipts(date(2030, 1, 1)).empty)
 
     def test_anchor_and_latest_day(self):
-        self.assertEqual(sd.anchor(date(2026, 10, 31)), date(2026, 10, 30))
+        self.assertEqual(sd.anchor(date(2026, 12, 5)), date(2026, 11, 30))
         self.assertEqual(sd.anchor(date(2026, 3, 1)), date(2026, 3, 1))
         self.assertEqual(sd.latest_day(date(2026, 2, 17)), date(2026, 2, 15))   # 설 전날(2/16)·설날(2/17) 휴점 → 2/15(일)
 
@@ -130,9 +130,9 @@ class DashboardKpi(unittest.TestCase):
 
     def test_today_without_data_uses_same_weekday_last_week(self):
         from views.home import kpi_basis
-        k = kpi_basis(date(2026, 10, 31), self.cal)         # 토요일, 데이터는 10/29 까지
+        k = kpi_basis(date(2026, 12, 1), self.cal)          # 화요일, 데이터는 11/30 까지
         self.assertTrue(k["estimate"])
-        self.assertEqual((k["day"], k["basis"], k["now"]["customers"]), (date(2026, 10, 31), date(2026, 10, 24), 413))
+        self.assertEqual((k["day"], k["basis"], k["now"]["customers"]), (date(2026, 12, 1), date(2026, 11, 24), 128))
 
     def test_day_with_data_shows_actual(self):
         from views.home import kpi_basis
@@ -143,9 +143,9 @@ class DashboardKpi(unittest.TestCase):
     def test_closed_today_falls_back_to_last_business_day(self):
         from models import StoreCalendar
         from views.home import kpi_basis
-        k = kpi_basis(date(2026, 10, 31), StoreCalendar(frozenset(), frozenset({date(2026, 10, 31)})))
+        k = kpi_basis(date(2026, 12, 1), StoreCalendar(frozenset(), frozenset({date(2026, 12, 1)})))
         self.assertFalse(k["estimate"])
-        self.assertEqual(k["day"], date(2026, 10, 30))
+        self.assertEqual(k["day"], date(2026, 11, 30))
 
 
 class KstToday(unittest.TestCase):

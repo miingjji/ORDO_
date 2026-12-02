@@ -11,6 +11,7 @@
 규칙은 데이터에서 성립함을 확인한 관계만 쓴다 (수량 = 중량 ÷ 환산단위).
 """
 import re
+from pathlib import Path
 
 import pandas as pd
 
@@ -67,6 +68,35 @@ def _locate(raw: pd.DataFrame):
     return h, end
 
 
+_YMD_TEXT = re.compile(r"\s*(\d{2})\.(\d{1,2})\.(\d{1,2})(?:~(\d{1,2}))?\s*")   # '26.11.10' (연.월.일 글자). 2026-10 이후 파일은 날짜 칸이 날짜 값이 아니라 이 글자다
+_STOCK_DIR = Path(__file__).resolve().parent.parent / "data" / "cleaned" / "수불부"
+
+
+def _parse_dates(raw: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """일자 칸 -> (날짜, 월 범위 표기 여부). '26.11.10' 은 2026-11-10 (pandas 에 맡기면 2010-11-26 으로 읽힘).
+    '26.10.01~30' 처럼 범위로 적은 행은 끝날(30일)로 두고 표시한다. 이미 날짜 값이면 그대로."""
+    text = raw.astype("string")
+    m = text.str.extract(_YMD_TEXT)
+    ymd = m[0].notna()
+    out = pd.to_datetime(raw.where(~ymd), errors="coerce", format="mixed")
+    day = m[3].fillna(m[2])
+    fixed = pd.to_datetime("20" + m[0] + "-" + m[1] + "-" + day, errors="coerce", format="%Y-%m-%d")
+    out = out.where(~ymd, fixed)
+    return out, m[3].notna()
+
+
+def _item_lookup() -> pd.DataFrame:
+    """같은 품목코드의 거래처·품명·규격·환산단위. 2026-10 이후 파일은 폐기 표에 이 칸들이 빈 행이 있어,
+    이미 정제한 월별 실사재고(같은 수불부 파일의 다른 시트)에서 가져온다. 나중 달이 앞 달을 덮는다."""
+    frames = []
+    for f in sorted(_STOCK_DIR.glob("*/*/실사재고_정제.csv")):
+        d = pd.read_csv(f, dtype={"품목코드_RMS": str}, encoding="utf-8-sig")
+        frames.append(d.rename(columns={"품목코드_RMS": "품목코드"})[["품목코드", "거래처명", "품명", "규격", "환산단위"]])
+    if not frames:
+        return pd.DataFrame(columns=["거래처명", "품명", "규격", "환산단위"])
+    return pd.concat(frames).drop_duplicates("품목코드", keep="last").set_index("품목코드")
+
+
 def _is_rms(code) -> bool:
     return pd.notna(code) and re.fullmatch(r"\d{9,10}", str(code)) is not None
 
@@ -87,7 +117,7 @@ def clean_waste(raw: pd.DataFrame, month: str | None = None):
         report.append({"열": "중량_g", "채운 개수": int(unit_text.sum()), "규칙": "숫자 뒤에 단위 글자(g)가 붙어 있어 글자를 뗌", "채운 값": "숫자만"})
     for c in ("환산단위", "수량", "중량_g"):
         body[c] = pd.to_numeric(body[c], errors="raise")
-    dates = pd.to_datetime(body["일자"], errors="coerce", format="mixed")
+    dates, ranged = _parse_dates(body["일자"])
     is_rec = dates.notna()
     checks: list[dict] = []
     notes: list[str] = []
@@ -96,16 +126,36 @@ def clean_waste(raw: pd.DataFrame, month: str | None = None):
     rec, summ = body[is_rec].copy(), body[~is_rec].copy()
     rec["일자"] = dates[is_rec].dt.strftime("%Y-%m-%d")
     month = month or rec["일자"].str[:7].mode().iat[0]
+    if ranged[is_rec].any():
+        r = body.loc[is_rec & ranged]
+        notes_range = f"일자를 범위로 적은 기록 {len(r)}개({', '.join(sorted(set(r['일자'].astype(str))))}): 끝날로 두고 한 달 몰아 적은 행으로 봄"
+    else:
+        notes_range = None
 
     # ---- 품목별 월 합계 표 ----
     summ = summ.rename(columns={"일자": "분해원천"})
     master = summ.dropna(subset=["품목코드"]).drop_duplicates("품목코드").set_index("품목코드")[["거래처명", "품명", "규격", "환산단위"]]   # 0인 행 포함 전체 품목
+    own_missing = int(master.isna().sum().sum())
+    master = master.combine_first(_item_lookup())     # 이 표에 품명 등이 비어 있는 코드는 월별 실사재고의 같은 코드 값으로 (없으면 그대로 비워 둠)
+    filled_from_stock = own_missing - int(master.reindex(summ.dropna(subset=["품목코드"]).drop_duplicates("품목코드")["품목코드"]).isna().sum().sum())
     zero = summ["수량"].fillna(0).eq(0) & summ["중량_g"].fillna(0).eq(0)
     dropped.append(f"품목별 표의 폐기량 0인 행 {int(zero.sum())}개")
     summ = summ[~zero].drop(columns="사유").reset_index(drop=True)
     total = raw.iloc[end]
     checks.append(_check("품목별 수량 합계 = '합 계' 행 (원본 값 차이)", pd.to_numeric(total.iloc[7]), summ["수량"].sum(), abs_tol=1e-4, note=True))   # 2024-11: 원본 합계 행이 품목 합과 다름
     checks.append(_check("품목별 중량 합계 = '합 계' 행 (원본 값 차이)", pd.to_numeric(total.iloc[8]), summ["중량_g"].sum(), abs_tol=1e-3, note=True))
+    s_rms = summ["품목코드"].astype("string").str.fullmatch(r"\d{9,10}").fillna(False)
+    for c in ("거래처명", "품명", "규격", "환산단위"):
+        got = summ["품목코드"].map(master[c])
+        fill(summ, c, got, s_rms & summ[c].isna() & got.notna(), "같은 품목코드의 월별 실사재고 값(이 표에 비어 있음)", report, shown="실사재고 값")
+    calc = summ["중량_g"].notna() & summ["환산단위"].gt(0)
+    fill(summ, "수량", summ["중량_g"] / summ["환산단위"], s_rms & (summ["수량"].isna() | summ["수량"].eq(0) & summ["중량_g"].gt(0)) & calc,
+         "수량이 비었거나 0인데 중량이 있어 중량 ÷ 환산단위로 계산", report, shown="중량÷환산단위")
+    named_s = summ["품목코드"].notna() & ~s_rms                          # 밥·라웨이황과: 코드 자리에 이름이 적힘
+    summ.loc[named_s, "품명"] = summ.loc[named_s, "품목코드"]
+    summ.loc[named_s, "품목코드"] = NONE_TEXT
+    fill(summ, "규격", UNSPEC_TEXT, named_s & summ["규격"].isna(), "RMS 품목이 아니라 규격 없음", report)
+    fill(summ, "환산단위", 0.0, named_s & summ["환산단위"].isna(), "RMS 품목이 아니라 환산단위 없음(0)", report)
     fill(summ, "분해원천", NONE_TEXT, summ["분해원천"].isna(), "분해 원천 없음(직접 폐기)", report)
     fill(summ, "거래처명", NONE_TEXT, summ["거래처명"].isna(), "거래처 없음", report)
     ensure_no_missing(summ)
@@ -171,6 +221,10 @@ def clean_waste(raw: pd.DataFrame, month: str | None = None):
     if other.any():
         notes.append("분류하지 못한 사유: " + "; ".join(sorted(set(rec.loc[other, "사유_원문"]))[:6]))
     detail = rec[DETAIL_COLS].reset_index(drop=True)
+    if notes_range:
+        notes.append(notes_range)
+    if filled_from_stock > 0:
+        notes.append(f"품목별 표에 품명·규격·환산단위가 비어 있던 칸 {filled_from_stock}개를 월별 실사재고의 같은 품목코드 값으로 채움")
 
     # ---- 두 표 대조: 직접 폐기한 코드의 상세 중량 합 = 품목별 표 중량 (분해원천 없음 행) ----
     # 밥·라웨이황과 분해 행과 코드가 겹치는 품목은 품목별 표에 분해 행만 남아 있어 따로 센다.

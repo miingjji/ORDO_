@@ -11,7 +11,10 @@
 
 시점   발주 확률 = 로지스틱(마지막 주문 후 경과일 ÷ 평소 주기, 주기, 주문 횟수, 품목의 요일 습관, 예상 매출 규모).
        확률 ≥ 임계값이면 '발주'. 업체 발주 요일·영업일이 아니면 '발주일 아님'. 모델 파일이 없으면 '경과일 ≥ 평소 주기' 규칙으로 대신한다.
-수량   평소 주문량 = 오늘과 같은 요일의 최근 3회 주문량 중앙값 (같은 요일 주문이 2회 미만이면 직전 4회 중앙값). 반올림(올림은 오차가 더 컸다).
+수량   평소 주문량 = 오늘과 같은 요일의 최근 5회 주문량 중앙값 (같은 요일 주문이 2회 미만이면 직전 4회 중앙값). 반올림(올림은 오차가 더 컸다).
+       품목별 시계열 모델(data/model/수량모델.json, qty_fit.py --fit-orders)이 있는 품목은 그 모델의 예측을 쓴다 — 진단에 맞는 후보를
+       2025 하반기 실제 발주에 맞혀 보고 같은 요일 기준보다 나았던 품목만. 2026-01~09 실제 발주 5,271건 오차: 같은 요일 3회 26.0%, 5회 24.9%,
+       5회+품목별 시계열 24.4% (10~11월 1,168건: 25.6% → 24.3%, qty_fit.py --eval-orders).
        상한수량은 규모비(앞으로 커버할 기간의 예측 매출 ÷ 평소 매출)^0.5 로 매출이 높을 때를 반영한 값에 여유 25% 를 더한 값.
 시즌 품목  최근 12개월 중 4개월 이상 주문이 없던 품목. 비수기(작년 같은 달 주문 없음 + 최근 45일 주문 없음)는 추천하지 않고,
        작년 같은 달에 주문이 있었는데 아직 없으면 '시즌 시작 예상'으로 알린다.
@@ -32,6 +35,7 @@ import store_calendar as sc
 
 DATA = Path(__file__).resolve().parent / "data" / "cleaned"
 MODEL_PATH = Path(__file__).resolve().parent / "data" / "model" / "발주확률.json"
+QTY_MODEL_PATH = Path(__file__).resolve().parent / "data" / "model" / "수량모델.json"   # 품목별 시계열 수량 모델 (qty_fit.py --fit-orders)
 EVAL_PATH = MODEL_PATH.with_name("평가결과.json")      # --eval 이 남기는 검증 수치 (화면에 보여 준다)
 REAL_STORE = "수원점"
 K = ["품목코드_RMS", "품명", "규격"]
@@ -75,14 +79,14 @@ def prf(y: np.ndarray, pred: np.ndarray) -> tuple[float, float, float]:
 
 
 TRAIN_START, TRAIN_END = date(2024, 1, 1), date(2025, 12, 31)   # 시점 모델 학습 기간 (검증은 2026-01~09). 학습 시작을 2025-07 로 해도 F1 이 77% 로 같았다(2024-01 부터는 76.9%)
-SAME_DAY_N = 3          # 평소 주문량: 같은 요일 최근 이 횟수의 중앙값
+SAME_DAY_N = 5          # 평소 주문량: 같은 요일 최근 이 횟수의 중앙값 (3회 26.0% → 5회 24.9%, 2026-01~09 실제 발주)
 SAME_DAY_MIN = 2        # 같은 요일 주문이 이만큼 안 되면 직전 4회 중앙값으로 대신한다
 
 
-def usual_qty(past: pd.DataFrame, D: date) -> float:
-    """평소 주문량. past = D 이전 주문(오래된 것부터, 열 청구일자·수량). D 와 같은 요일의 최근 SAME_DAY_N 회 중앙값, 같은 요일 주문이 SAME_DAY_MIN 회 미만이면 직전 4회 중앙값."""
+def usual_qty(past: pd.DataFrame, D: date, n: int = SAME_DAY_N) -> float:
+    """평소 주문량. past = D 이전 주문(오래된 것부터, 열 청구일자·수량). D 와 같은 요일의 최근 n 회 중앙값, 같은 요일 주문이 SAME_DAY_MIN 회 미만이면 직전 4회 중앙값."""
     q = past["수량"].to_numpy(float)
-    same = q[[d.weekday() == D.weekday() for d in past["청구일자"]]][-SAME_DAY_N:]
+    same = q[[d.weekday() == D.weekday() for d in past["청구일자"]]][-n:]
     return float(np.median(same)) if len(same) >= SAME_DAY_MIN else float(np.median(q[-4:]))
 
 
@@ -188,8 +192,13 @@ def load_counts(book: "Book", ledger_dir: Path | None = None) -> dict:
     return {code: [(d, q * factor[code]) for d, q in lst] for code, lst in counts.items() if code in factor}
 
 
+def load_qty_models(path: Path = QTY_MODEL_PATH) -> dict:
+    """{'코드|품명|규격': {모델, 모수, 시작, ...}}. 파일이 없으면 {} (모든 품목이 같은 요일 기준)."""
+    return json.loads(path.read_text(encoding="utf-8"))["품목"] if path.exists() else {}
+
+
 class Engine:
-    def __init__(self, book: Book | None = None, hist: pd.Series | None = None, model=_AUTO, beta_down: float = 0.25, beta_up: float = 0.5, counts=_AUTO):
+    def __init__(self, book: Book | None = None, hist: pd.Series | None = None, model=_AUTO, beta_down: float = 0.25, beta_up: float = 0.5, counts=_AUTO, qty_models=_AUTO):
         self.b = book or load_book()
         self.counts = load_counts(self.b) if counts is _AUTO else (counts or {})   # 월말 실사재고 (없으면 {})
         self.hist = sf.load_history() if hist is None else hist
@@ -198,6 +207,31 @@ class Engine:
         self.last = max(self.b.daily.index)                    # 매출 자료의 마지막 날 (이후 날짜는 실제가 아니라 예측으로 채운다)
         self.data_end = max(self.last, self.b.orders["청구일자"].max())   # 매출·구매청구 자료 중 더 늦은 날 (구매청구가 매출 자료보다 늦게까지 있을 수 있다)
         self._fc, self._sched = {}, {}
+        self.qty_models = load_qty_models() if qty_models is _AUTO else (qty_models or {})
+        self._ts = {}                                          # 품목별 시계열 예측 경로 (한 번 계산해 둔다)
+
+    # ── 품목별 시계열 수량 ────────────────────────────────
+    def ts_qty(self, key: tuple, D: date) -> tuple[float, str]:
+        """(D 일 수량 예측, 모델 이름). 모델이 없거나 값을 못 만들면 (nan, '').
+        일별 발주량(달력일, 발주 없는 날 0)을 고정 모수로 따라간 한 걸음 앞 예측이라 D 일 값은 D 전날까지의 발주만 쓴다.
+        자료가 끝난 뒤의 날짜는 자료 마지막 날 다음 날의 예측을 쓴다."""
+        spec = self.qty_models.get("|".join(str(k) for k in key))
+        if spec is None or key not in self.b.by_item:
+            return float("nan"), ""
+        if key not in self._ts:
+            import ts_models as TM
+            g = self.b.by_item[key]
+            first = date.fromisoformat(spec["시작"])
+            d = g.groupby("청구일자")["수량"].sum()
+            days = [first + timedelta(days=i) for i in range((self.data_end - first).days + 1)]
+            y = np.array([float(d.get(x, 0.0)) for x in days])
+            self._ts[key] = (first, TM.run(spec["모델"], spec["모수"], y))
+        first, path = self._ts[key]
+        i = (D - first).days
+        if i < 0:
+            return float("nan"), ""
+        v = float(path[min(i, len(path) - 1)])
+        return (max(0.0, v), spec["모델"]) if np.isfinite(v) else (float("nan"), "")
 
     # ── 매출 ──────────────────────────────────────────────
     def fc(self, D: date, t: date) -> float:
@@ -291,7 +325,7 @@ class Engine:
         g = self.b.by_item[key]
         past = g[(g["청구일자"] < D) & (g["청구일자"] >= D - timedelta(days=365))]
         supplier, unit = (past["거래처"].mode().iloc[0] if len(past) else g["거래처"].iloc[-1]), g["발주단위"].iloc[-1]
-        out = dict(_key=key, 코드=key[0], 거래처=supplier, 품목=key[1], 규격=key[2], 단위=unit, 상태="", 시즌="", 확률=np.nan, 권장수량=np.nan, 상한수량=np.nan, 기준수량=np.nan, 직전4회수량=np.nan, 규모비=np.nan,
+        out = dict(_key=key, 코드=key[0], 거래처=supplier, 품목=key[1], 규격=key[2], 단위=unit, 상태="", 시즌="", 확률=np.nan, 권장수량=np.nan, 상한수량=np.nan, 기준수량=np.nan, 직전4회수량=np.nan, 규모비=np.nan, 수량모델="", 이전기준수량=np.nan,
                    입고예정일=None, 커버일수=np.nan, 직전발주=None, 재고=np.nan, 소비예상=np.nan, 재고주의="", 사유="", **{f: np.nan for f in FEATURES})
         if len(past) < MIN_ORDERS:
             return out | dict(상태="불규칙", 사유=f"최근 1년 주문 {len(past)}회 (정기 {MIN_ORDERS}회 이상 필요)")
@@ -323,9 +357,10 @@ class Engine:
         raw_gap = float(np.median(arr_gaps)) if len(arr_gaps) else 1.0
         gap = int(np.clip(round(W / len(win)), 1, MAX_GAP))               # 평균 주문 주기 = 커버 기간
         base = usual_qty(past, D)                                            # 평소 주문량 (같은 요일 기준)
+        ts, ts_name = self.ts_qty(key, D)                                    # 품목별 시계열 모델 (있으면 이것을 쓴다)
         f_cover = self.sales(D, A, A + timedelta(days=gap))
         scale = f_cover / (gap * S_win / W)                                  # 규모비 = 앞으로의 예측 매출 ÷ 평소 매출 (시점 모델의 입력, 상한수량에 쓴다. 권장수량은 곱하지 않는다)
-        q = base
+        q = ts if ts > 0 else base
         hi = max(q, base * (scale ** self.beta_up)) * 1.25
         since = (min(D, self.data_end + timedelta(days=1)) - od[-1]).days   # 자료가 끝난 뒤 날짜는 '자료 마지막 날 다음 날' 기준 (모델이 본 적 없는 경과일로 외삽하지 않게). 구매청구가 매출 자료보다 늦으면 구매청구 끝 기준
         feat = dict(gapratio=min(4.0, since / mg), over=float(since >= mg - 0.5), dow=float(np.mean([x.weekday() == D.weekday() for x in od])),
@@ -359,6 +394,7 @@ class Engine:
         up = lambda x: float(max(step, np.ceil(x / step - 1e-9) * step))
         last = past.iloc[-1]
         out |= dict(상태="재고 확인" if long_cycle else ("발주" if due else "보류"), 확률=p, 권장수량=rnd(q), 상한수량=up(hi), 기준수량=base, 직전4회수량=float(past["수량"].tail(4).median()), 규모비=scale,
+                    수량모델=ts_name if ts > 0 else "같은 요일", 이전기준수량=rnd(usual_qty(past, D, n=3)),
                     입고예정일=A, 커버일수=gap, 직전발주=f"{last['청구일자']:%m-%d} {last['수량']:g}", **feat,
                     사유=(f"주문 간격 중앙값 {raw_gap:.0f}일 — 재고 없이는 시점 판단 불가, 마지막 발주 {since}일 전"
                           + (f" · 시뮬레이션 재고 {ref:.1f}{unit}(입고 전 소비 {need:.1f}{unit}) 참고" if ref is not None else "") if long_cycle else why))

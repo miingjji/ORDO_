@@ -115,7 +115,18 @@ class SeasonAndRules(unittest.TestCase):
         self.assertEqual(re_.usual_qty(past, date(2025, 12, 8)), 3.0)               # 월요일 주문이 12/1 하나뿐(2회 미만) → 직전 4회(1,2,4,6)의 중앙값
         self.assertEqual(re_.usual_qty(past.iloc[1:], date(2025, 12, 8)), 3.0)      # 월요일 주문이 아예 없어도 같다
         same = pd.DataFrame({"청구일자": [date(2025, 12, 1), date(2025, 12, 8), date(2025, 12, 15), date(2025, 12, 22)], "수량": [7, 3, 4, 8]})
-        self.assertEqual(re_.usual_qty(same, date(2025, 12, 29)), 4.0)              # 같은 요일 최근 3회(3,4,8)의 중앙값
+        self.assertEqual(re_.usual_qty(same, date(2025, 12, 29), n=3), 4.0)         # 같은 요일 최근 3회(3,4,8)의 중앙값
+        self.assertEqual(re_.usual_qty(same, date(2025, 12, 29)), 5.5)              # 기본은 최근 5회 (있는 4회 7,3,4,8 의 중앙값)
+
+    def test_item_time_series_model_overrides_the_weekday_rule(self):
+        orders = [(d, 5 if d.weekday() == 3 else 2) for d in (date(2025, 6, 2) + timedelta(days=i) for i in range(200)) if d.weekday() != 6]
+        book = make_book({K: orders})
+        hist = pd.Series(3_000_000.0, index=list(book.daily.index))
+        spec = {"|".join(K): dict(모델="Croston", 모수=dict(alpha=0.0), 시작="2025-06-02")}   # alpha 0 → 첫 발주 크기(2) 고정
+        thu = re_.Engine(book=book, hist=hist, model=None, qty_models=spec).recommend_item(K, date(2025, 12, 25))
+        self.assertEqual((thu["권장수량"], thu["기준수량"], thu["수량모델"]), (2.0, 5.0, "Croston"))
+        plain = re_.Engine(book=book, hist=hist, model=None, qty_models={}).recommend_item(K, date(2025, 12, 25))
+        self.assertEqual((plain["권장수량"], plain["수량모델"]), (5.0, "같은 요일"))
 
     def test_on_hand_overrides_the_habit_rule(self):
         book = make_book({K: every(date(2025, 6, 2), date(2025, 12, 19), 2, 3)})

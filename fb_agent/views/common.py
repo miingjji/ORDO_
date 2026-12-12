@@ -43,11 +43,11 @@ def won_short(n) -> str:
     return f"{n:,.0f}원"
 
 
-def kpis(items):
-    """items = [(라벨, 값, 보조문구 또는 None), ...] 를 카드 한 줄로."""
+def kpis(items, key: str = ""):
+    """items = [(라벨, 값, 보조문구 또는 None), ...] 를 카드 한 줄로. 같은 화면에 같은 라벨의 줄이 여러 번 나오면 key 로 구분한다."""
     with st.container(horizontal=True):
         for i, (label, value, delta) in enumerate(items):
-            with st.container(key=f"kpi-{i}-{zlib.crc32(label.encode()):x}"):          # style.py 의 KPI 카드 CSS 대상
+            with st.container(key=f"kpi-{key}{i}-{zlib.crc32(label.encode()):x}"):          # style.py 의 KPI 카드 CSS 대상
                 st.html(style.kpi_chip(label, i))
                 real = bool(delta) and re.match(r"^[+\-−]\d", delta) is not None          # +3.2% 같은 증감만 화살표·색을 쓰고, '영업일 28일' 같은 보조 문구는 그냥 글자로
                 st.metric(label, value, delta, delta_color="normal" if real else "off", delta_arrow="auto" if real else "off")
@@ -84,7 +84,7 @@ def iso(df, col: str = "date"):
     return out
 
 
-CHART_COLORS = ["#1F3B5C", "#6E86A8", "#0B1F3A", "#A7B1BE", "#2B2F36", "#8E9CB0", "#3E5C84", "#C3CAD4"]
+CHART_COLORS = ["#3182F6", "#B0B8C1", "#1B64DA", "#90C2FF", "#4E5968", "#D1D6DB", "#0B4BA8", "#6B7684"]
 
 
 def axis_chart(kind: str, data, *, x: str | None = None, y=None, x_label: str | None = None, y_label: str | None = None, alt_text: str,
@@ -104,9 +104,9 @@ def axis_chart(kind: str, data, *, x: str | None = None, y=None, x_label: str | 
     title = None
     if year and temporal:
         y1, y2 = df[x].min().year, df[x].max().year
-        title = alt.TitleParams(f"{y1}년" if y1 == y2 else f"{y1}년 ~ {y2}년", anchor="start", fontSize=13, fontWeight=600, color="#2B2F36", offset=8)
+        title = alt.TitleParams(f"{y1}년" if y1 == y2 else f"{y1}년 ~ {y2}년", anchor="start", fontSize=13, fontWeight=600, color="#333D4B", offset=8)
     elif isinstance(year, str):
-        title = alt.TitleParams(year, anchor="start", fontSize=13, fontWeight=600, color="#2B2F36", offset=8)
+        title = alt.TitleParams(year, anchor="start", fontSize=13, fontWeight=600, color="#333D4B", offset=8)
     axis = alt.Axis(labelAngle=0, labelOverlap=True, title=x_label, **({"format": "%m-%d"} if temporal else {}))
     enc_x = alt.X(f"{x}:T" if temporal else f"{x}:N", axis=axis, **({} if temporal else {"sort": order}))
     enc_y = alt.Y("값:Q", axis=alt.Axis(format=",.0f", title=y_label), **({"stack": None} if not stack and len(ys) > 1 and kind == "bar" else {}))

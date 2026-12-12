@@ -239,7 +239,8 @@ def candidates(day: date, add_hours: float, exclude: str, rows: pd.DataFrame | N
     return out
 
 
-def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, dept: str = "FOH", adjust: dict | None = None) -> Decision:
+def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, dept: str = "FOH", adjust: dict | None = None,
+                     unavailable: set | None = None) -> Decision:
     """신청을 관찰하고 행동을 고른다: 그 사람이 빠지면(또는 줄이면) 그날 홀 근무시간이 필요 범위 안인지 → 승인 / 연장 제안 / 대체 / 보류.
     adjust = 앞서 처리한 신청으로 바뀐 근무시간(날짜 → ±시간). 그날 상태에 먼저 반영한다."""
     rows = _foh_rows(dept)
@@ -275,7 +276,7 @@ def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, de
         dec.reason = (f"빠지면 {dec.after:,.1f}시간으로 범위보다 {gap:,.1f}시간 모자라요. 한 사람 근무의 절반이 안 되는 차이라, "
                       f"그날 근무자 중 한두 명이 {gap:,.1f}시간 정도 연장하면 돼요.")
         return dec
-    dec.candidates = candidates(day, dec.lost_hours, name, rows)
+    dec.candidates = [c for c in candidates(day, dec.lost_hours, name, rows) if c.name not in (unavailable or set())]
     clean = [c for c in dec.candidates if not c.flags]
     if clean:
         dec.action = "대체 후 승인"

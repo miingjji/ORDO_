@@ -132,7 +132,7 @@ def receiving_panel(recs: list, d: date, today: date):
             for r in recs:
                 if r.status in ORDER_STATUSES and r.arrival_date == day:
                     by_supplier[r.supplier] = by_supplier.get(r.supplier, 0) + 1
-            ahead += [f":orange[●] {day:%m/%d}({dow(day)}) {sup} {n}개 품목" for sup, n in sorted(by_supplier.items())]
+            ahead += [f":blue[●] {day:%m/%d}({dow(day)}) {sup} {n}개 품목" for sup, n in sorted(by_supplier.items())]
         item_list(ahead, "예정된 입고가 없어요.")
         st.button("입고 관리로 이동", icon=":material/arrow_forward:", type="tertiary", key="go_recv", on_click=open_page, args=("recv-general",))
 
@@ -204,7 +204,7 @@ def task_cards(today: date, cal, recs):
                 if t["n"]:
                     st.markdown(f"### :red[{t['n']}{t['unit']}]" if t["hot"] else f"### {t['n']}{t['unit']}")
                 else:
-                    st.markdown(f"### :green[{t['none']}]")
+                    st.markdown(f"### :gray[{t['none']}]")      # 할 일이 없는 건 정상 상태라 색을 입히지 않는다
                 st.caption(t["sub"])
                 if t["leaf"]:
                     st.button(t["go"], key=f"task_go_{i}", icon=":material/arrow_forward:", type="tertiary",

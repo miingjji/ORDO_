@@ -1148,7 +1148,7 @@ def recv_returns(leaf: Leaf):
     if rts:
         df = pk_df(pd.DataFrame(rts))
         css = pd.DataFrame("", index=df.index, columns=df.columns)
-        css["상태"] = [TONE_CSS["over"] if s == RT_WAIT else "color: #566071" if s == RT_CANCEL else "" for s in df["상태"]]
+        css["상태"] = [TONE_CSS["over"] if s == RT_WAIT else "color: #6B7684" if s == RT_CANCEL else "" for s in df["상태"]]
         st.dataframe(df.style.apply(lambda _: css, axis=None), hide_index=True, width="stretch", alt="반품 내역")
     else:
         st.caption("반품 내역이 없어요.")

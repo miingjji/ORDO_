@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:'Noto Sans KR',sans-serif;background:#E9ECEF;color:#111;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:220px 1fr}
+.side{background:#111;color:#ddd;padding:22px 16px;font-size:14px;display:flex;flex-direction:column;gap:12px}
+.side b{color:#FFC917;font-size:22px;font-weight:900}.side .on{color:#111;background:#FFC917;padding:8px 10px;border-radius:6px;font-weight:700}
+main{display:flex;flex-direction:column}
+.band{background:#FFC917;display:grid;grid-template-columns:repeat(4,1fr)}
+.sign{padding:20px 22px;border-right:3px solid #111;display:flex;align-items:center;gap:16px}
+.pic{width:54px;height:54px;background:#111;color:#fff;border-radius:6px;display:grid;place-items:center;font-size:26px}
+.sign .n{font-size:72px;font-weight:900;line-height:1;letter-spacing:-.04em}
+.sign .t{font-size:16px;font-weight:700}.sign .a{font-size:26px;font-weight:900;margin-left:auto}
+.body{padding:18px 22px;display:grid;grid-template-columns:2fr 1fr;gap:14px;flex:1}
+.panel{background:#fff;border-radius:6px;padding:14px 16px}
+.panel h2{font-size:15px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px}
+.kpis div{background:#fff;border-radius:6px;padding:12px 14px}.kpis p{font-size:12px;color:#555}.kpis strong{font-size:28px;font-weight:900;display:block}
+table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 4px;border-top:1px solid #E5E5E5}
+.go{font-weight:900}
+.msg{background:#F2F2F2;padding:9px;border-radius:6px;font-size:13px;margin-bottom:8px}
+.in{border:2px solid #111;border-radius:6px;padding:10px;font-size:13px;color:#777;margin-top:20px}
+</style></head><body>
+<aside class="side"><b>ORDO</b><span class="on">오늘</span><span>발주·재고</span><span>근무·인건비</span><span>교육</span><span>매출</span><span>설정</span></aside>
+<main>
+ <div class="band">
+  <div class="sign"><span class="pic">⇣</span><div><div class="n">13</div><div class="t">발주 · 긴급 5</div></div><span class="a">→</span></div>
+  <div class="sign"><span class="pic">▣</span><div><div class="n">4</div><div class="t">오늘 입고</div></div><span class="a">→</span></div>
+  <div class="sign"><span class="pic">☺</span><div><div class="n">2</div><div class="t">근무 승인 대기</div></div><span class="a">→</span></div>
+  <div class="sign" style="border-right:0"><span class="pic">✎</span><div><div class="n">3</div><div class="t">교육 미완료</div></div><span class="a">→</span></div>
+ </div>
+ <div class="body">
+  <div>
+   <div class="kpis"><div><p>어제 매출</p><strong>4,182,000원</strong></div><div><p>객수 · 객단가</p><strong>312명</strong></div><div><p>인건비율</p><strong>21.4%</strong></div></div>
+   <div class="panel"><h2>다음 갈림길 · 마감 순</h2><table>
+    <tr><td>14:00</td><td>가지_1kg/pk 외 긴급 4품목</td><td>구드래</td><td class="go">발주 →</td></tr>
+    <tr><td>15:00</td><td>이서연 12/16 휴무 신청</td><td>대체 박준호</td><td class="go">승인 →</td></tr>
+    <tr><td>17:00</td><td>닭고기샤오롱바오 13팩</td><td>CK</td><td class="go">입고 확인 →</td></tr>
+    <tr><td>내일</td><td>신입 3명 기물 교육</td><td>홀</td><td class="go">교육 →</td></tr>
+   </table></div>
+  </div>
+  <div class="panel"><h2>ORDO 에이전트</h2><div class="msg">16일(수) 점심 홀 1명 부족해요.</div><div class="msg">박준호 대체 근무를 권장해요.</div><div class="in">물어보세요</div></div>
+ </div>
+</main></body></html>

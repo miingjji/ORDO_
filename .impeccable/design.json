@@ -1,112 +1,277 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-27T04:56:46.118653+00:00",
-  "title": "Design System: F&B Pilot 네이비",
+  "generatedAt": "2026-12-12T07:29:11.196079+00:00",
+  "title": "Design System: F&B Pilot 업무 화면",
   "extensions": {
     "colorMeta": {
-      "navy": {
+      "blue": {
         "role": "primary",
-        "displayName": "포인트 네이비",
-        "canonical": "#1F3B5C",
+        "displayName": "포인트 파랑",
+        "canonical": "#3182F6",
         "tonalRamp": [
-          "#0B1F3A",
-          "#1E3A60",
-          "#1F3B5C",
-          "#3E5C84",
-          "#687A93",
-          "#A7B1BE",
-          "#CED4DD",
-          "#EEF1F5"
+          "#194AA6",
+          "#1957C2",
+          "#1B64DA",
+          "#2272EB",
+          "#3182F6",
+          "#64A8FF",
+          "#90C2FF",
+          "#E8F3FF"
         ]
       },
-      "navy-deep": {
+      "blue-deep": {
         "role": "primary",
-        "displayName": "가장 진한 네이비",
-        "canonical": "#0B1F3A",
+        "displayName": "진한 파랑",
+        "canonical": "#1B64DA",
         "tonalRamp": [
-          "#050F1D",
-          "#0B1F3A",
-          "#1E3A60",
-          "#1F3B5C",
-          "#364C6B",
-          "#4D617E",
-          "#8795AA",
-          "#D9DFE8"
+          "#194AA6",
+          "#1957C2",
+          "#1B64DA",
+          "#2272EB",
+          "#3182F6",
+          "#64A8FF",
+          "#90C2FF",
+          "#E8F3FF"
         ]
       },
-      "mist": {
-        "role": "neutral",
-        "displayName": "미스트",
-        "canonical": "#E6E9EF",
+      "blue-tint": {
+        "role": "primary",
+        "displayName": "연한 파랑",
+        "canonical": "#E8F3FF",
         "tonalRamp": [
-          "#566071",
-          "#A7B1BE",
-          "#C3CAD4",
-          "#CED4DC",
-          "#D6DBE3",
-          "#E6E9EF",
-          "#F5F6F9",
-          "#FFFFFF"
+          "#194AA6",
+          "#1957C2",
+          "#1B64DA",
+          "#2272EB",
+          "#3182F6",
+          "#64A8FF",
+          "#90C2FF",
+          "#E8F3FF"
         ]
       },
-      "charcoal": {
-        "role": "neutral",
-        "displayName": "차콜",
-        "canonical": "#2B2F36",
+      "danger": {
+        "role": "secondary",
+        "displayName": "위험 빨강",
+        "canonical": "#D63A3F",
         "tonalRamp": [
-          "#14161A",
-          "#2B2F36",
-          "#3F444D",
-          "#566071",
-          "#7A8494",
-          "#A7B1BE",
-          "#C3CAD4",
-          "#E6E9EF"
+          "#5C1416",
+          "#8F2024",
+          "#B82E33",
+          "#D63A3F",
+          "#E5676B",
+          "#F09A9C",
+          "#F8C9CA",
+          "#FDECEC"
+        ]
+      },
+      "danger-tint": {
+        "role": "secondary",
+        "displayName": "위험 연한 면",
+        "canonical": "#FDECEC",
+        "tonalRamp": [
+          "#5C1416",
+          "#8F2024",
+          "#B82E33",
+          "#D63A3F",
+          "#E5676B",
+          "#F09A9C",
+          "#F8C9CA",
+          "#FDECEC"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "주의 주황",
+        "canonical": "#C76A00",
+        "tonalRamp": [
+          "#4D2900",
+          "#7A4100",
+          "#A05500",
+          "#C76A00",
+          "#E08A2A",
+          "#F0B060",
+          "#F8D7A8",
+          "#FFF3E0"
+        ]
+      },
+      "warn-tint": {
+        "role": "secondary",
+        "displayName": "주의 연한 면",
+        "canonical": "#FFF3E0",
+        "tonalRamp": [
+          "#4D2900",
+          "#7A4100",
+          "#A05500",
+          "#C76A00",
+          "#E08A2A",
+          "#F0B060",
+          "#F8D7A8",
+          "#FFF3E0"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "바탕 회색",
+        "canonical": "#F2F4F6",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "흰 면",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "ink-heading": {
+        "role": "neutral",
+        "displayName": "제목 먹색",
+        "canonical": "#191F28",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "본문 먹색",
+        "canonical": "#333D4B",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "ink-subtle": {
+        "role": "neutral",
+        "displayName": "보조 진회색",
+        "canonical": "#4E5968",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "보조 회색",
+        "canonical": "#6B7684",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "흐린 회색",
+        "canonical": "#8B95A1",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
         ]
       },
       "slate": {
         "role": "neutral",
         "displayName": "슬레이트",
-        "canonical": "#A7B1BE",
+        "canonical": "#B0B8C1",
         "tonalRamp": [
-          "#2B2F36",
-          "#566071",
-          "#687A93",
-          "#8795AA",
-          "#A7B1BE",
-          "#C3CAD4",
-          "#D9DFE8",
-          "#EEF1F5"
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
         ]
       },
-      "alert-red": {
-        "role": "secondary",
-        "displayName": "경고 빨강",
-        "canonical": "#B3261E",
+      "line": {
+        "role": "neutral",
+        "displayName": "선",
+        "canonical": "#E5E8EB",
         "tonalRamp": [
-          "#4A0F0B",
-          "#7A1913",
-          "#B3261E",
-          "#CC4A42",
-          "#DD7A74",
-          "#EBA9A5",
-          "#F5D3D1",
-          "#FBEDEC"
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
         ]
       },
-      "alert-orange": {
-        "role": "tertiary",
-        "displayName": "주의 주황",
-        "canonical": "#8F4F00",
+      "line-strong": {
+        "role": "neutral",
+        "displayName": "진한 선",
+        "canonical": "#D1D6DB",
         "tonalRamp": [
-          "#3A2000",
-          "#643700",
-          "#8F4F00",
-          "#AD6C1E",
-          "#C48F52",
-          "#D9B58A",
-          "#EBD8BF",
-          "#F7EDE0"
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
+        ]
+      },
+      "table-header": {
+        "role": "neutral",
+        "displayName": "표 머리",
+        "canonical": "#F9FAFB",
+        "tonalRamp": [
+          "#191F28",
+          "#333D4B",
+          "#4E5968",
+          "#6B7684",
+          "#8B95A1",
+          "#B0B8C1",
+          "#D1D6DB",
+          "#F2F4F6"
         ]
       }
     },
@@ -123,131 +288,207 @@
         "displayName": "Title",
         "purpose": "소제목(h3)."
       },
+      "panel-title": {
+        "displayName": "Panel Title",
+        "purpose": "패널 머리(h4)."
+      },
       "metric": {
         "displayName": "Metric",
         "purpose": "지표 칸의 큰 숫자."
       },
+      "week-date": {
+        "displayName": "Week Date",
+        "purpose": "이번 주 칸 날짜 숫자."
+      },
       "body": {
         "displayName": "Body",
-        "purpose": "본문과 표 셀."
+        "purpose": "본문·표 셀(15px)."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "지표 라벨, 탭, 주 버튼."
+        "purpose": "지표 라벨·탭·버튼."
+      },
+      "meta": {
+        "displayName": "Meta",
+        "purpose": "할 일 설명 줄."
+      },
+      "tag": {
+        "displayName": "Tag",
+        "purpose": "상태 태그."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "날짜 칸 안 발주·입고 줄."
+      },
+      "icon": {
+        "displayName": "Icon",
+        "purpose": "Material Symbols Rounded 회색 선 아이콘."
       }
     },
     "shadows": [
       {
         "name": "none",
         "value": "none",
-        "purpose": "그림자는 쓰지 않는다. 면은 1px #C3CAD4 선과 톤 차이로 나누고, 사이드바는 가장 진한 네이비 면 자체가 경계다."
+        "purpose": "패널·지표 칸·버튼·사이드바 모두 그림자 없음."
+      },
+      {
+        "name": "ring-today",
+        "value": "inset 0 0 0 1.5px #3182F6",
+        "purpose": "오늘 날짜 칸 테두리 대용(띄우는 그림자 아님)."
+      },
+      {
+        "name": "ring-off",
+        "value": "inset 0 0 0 1px #E5E8EB",
+        "purpose": "휴무일 칸 테두리 대용."
+      },
+      {
+        "name": "ring-focus",
+        "value": "0 0 0 2px #3182F6",
+        "purpose": "로그인 입력 칸 포커스 고리."
       }
     ],
     "motion": [],
-    "breakpoints": []
+    "breakpoints": [
+      {
+        "name": "login-collapse",
+        "value": "640px"
+      },
+      {
+        "name": "sidebar-fixed",
+        "value": "900px"
+      },
+      {
+        "name": "page-narrow",
+        "value": "1440px"
+      }
+    ]
   },
   "components": [
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "한 구역의 대표 행동(이력에 저장).",
-      "html": "<button class=\"ds-btn-primary\">이력에 저장</button>",
-      "css": ".ds-btn-primary{background:#1F3B5C;color:#FFFFFF;border:1px solid #1F3B5C;border-radius:6px;padding:0.5rem 1rem;font:600 15px Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;letter-spacing:-0.005em;box-shadow:none;cursor:pointer} .ds-btn-primary:hover{background:#0B1F3A} .ds-btn-primary:focus-visible{outline:2px solid #1F3B5C;outline-offset:2px}"
+      "description": "파랑 채움 주 버튼. 한 구역의 주 행동.",
+      "html": "<button class=\"ds-btn-primary\">로그인</button>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-btn-primary{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;background:var(--blue);color:#fff;border:1px solid var(--blue);border-radius:10px;padding:0.5rem 1rem;min-height:2.5rem;font-size:0.87rem;font-weight:600;box-shadow:none;cursor:pointer;} .ds-btn-primary:hover{background:var(--blue-deep);border-color:var(--blue-deep);} .ds-btn-primary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "보조 행동. 카드 면 바탕 + 괘선.",
-      "html": "<button class=\"ds-btn-secondary\">양식 받기 (CSV)</button>",
-      "css": ".ds-btn-secondary{background:#F5F6F9;color:#2B2F36;border:1px solid #C3CAD4;border-radius:6px;padding:0.5rem 1rem;font:400 15px Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;cursor:pointer} .ds-btn-secondary:hover{border-color:#1F3B5C;color:#1F3B5C} .ds-btn-secondary:focus-visible{outline:2px solid #1F3B5C;outline-offset:2px}"
+      "description": "테두리 없는 회색 채움 보조 버튼. 할 일 줄의 이동 버튼.",
+      "html": "<button class=\"ds-btn-secondary\">발주</button>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-btn-secondary{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;background:var(--ground);color:var(--ink-subtle);border:1px solid transparent;border-radius:10px;padding:0.2rem 0.8rem;min-height:2.1rem;min-width:6rem;font-size:0.87rem;font-weight:600;cursor:pointer;} .ds-btn-secondary:hover{background:var(--line);color:var(--ink-heading);} .ds-btn-secondary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}"
     },
     {
-      "name": "KPI Card",
+      "name": "Tertiary Button",
+      "kind": "button",
+      "refersTo": "button-tertiary",
+      "description": "면 없는 진한 파랑 글자 버튼(예: 달력 보기).",
+      "html": "<button class=\"ds-btn-tertiary\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M3 10h18M8 3v4M16 3v4\"/></svg>달력 보기</button>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-btn-tertiary{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;display:inline-flex;align-items:center;gap:0.35rem;background:none;border:0;color:var(--blue-deep);font-size:0.87rem;font-weight:600;padding:0.25rem 0.4rem;border-radius:10px;cursor:pointer;} .ds-btn-tertiary:hover{color:var(--ink-heading);} .ds-btn-tertiary:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}"
+    },
+    {
+      "name": "KPI Tile",
       "kind": "card",
-      "refersTo": "card",
-      "description": "라벨은 작게, 숫자는 크게(가장 진한 네이비).",
-      "html": "<div class=\"ds-kpi\"><div class=\"ds-kpi-l\">재고 품목</div><div class=\"ds-kpi-v\">128</div></div>",
-      "css": ".ds-kpi{background:#F5F6F9;border:1px solid #C3CAD4;border-radius:8px;padding:0.85rem 1.1rem;font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;color:#2B2F36;width:200px} .ds-kpi-l{color:#566071;font-weight:600;font-size:0.87rem} .ds-kpi-v{color:#0B1F3A;font-size:1.75rem;font-weight:700;letter-spacing:-0.02em;font-variant-numeric:tabular-nums}"
+      "refersTo": "kpi-tile",
+      "description": "흰 면 지표 칸: 라벨, 큰 숫자, 증감, 오른쪽 위 회색 선 아이콘.",
+      "html": "<div class=\"ds-ground\"><div class=\"ds-kpi\"><svg class=\"ds-kpi-icon\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"><rect x=\"3\" y=\"6\" width=\"18\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg><div class=\"ds-kpi-label\">10/29(목) 매출</div><div class=\"ds-kpi-value\">249.6만원</div><div class=\"ds-kpi-delta\">↓ -22.3% 지난주 같은 요일</div></div></div>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-ground{background:var(--ground);padding:16px;} .ds-kpi{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;position:relative;background:var(--surface);border-radius:14px;padding:0.95rem 1.15rem 0.9rem;max-width:280px;font-variant-numeric:tabular-nums;} .ds-kpi-icon{position:absolute;right:1rem;top:0.9rem;color:var(--ink-faint);} .ds-kpi-label{color:var(--ink-subtle);font-size:0.87rem;font-weight:600;} .ds-kpi-value{color:var(--ink-heading);font-size:1.7rem;font-weight:700;letter-spacing:-0.02em;margin:0.2rem 0;} .ds-kpi-delta{display:inline-block;color:var(--danger);background:var(--danger-tint);border-radius:6px;padding:0 0.35rem;font-size:0.85rem;}"
     },
     {
-      "name": "Tab",
-      "kind": "nav",
-      "refersTo": "tab-selected",
-      "description": "선택된 탭: 네이비 글자, 연한 네이비 면, 3px 밑줄.",
-      "html": "<div class=\"ds-tabs\"><span class=\"ds-tab on\">재고 입력</span><span class=\"ds-tab\">이력</span></div>",
-      "css": ".ds-tabs{display:flex;gap:0.25rem;border-bottom:1px solid #C3CAD4;font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif} .ds-tab{padding:0.55rem 1rem;font-weight:600;border-radius:6px 6px 0 0;color:#2B2F36;cursor:pointer} .ds-tab:hover{color:#1F3B5C} .ds-tab.on{color:#1F3B5C;background:#CED4DD;box-shadow:inset 0 -3px 0 #1F3B5C}"
+      "name": "Task Row",
+      "kind": "custom",
+      "refersTo": "task-tag",
+      "description": "오늘 할 일 줄: 상태 태그, 제목과 설명, 회색 이동 버튼. 태그 색은 문제일 때만.",
+      "html": "<div class=\"ds-tasks\"><div class=\"ds-row\"><span class=\"ds-tag hot\">긴급</span><div class=\"ds-body\"><div class=\"ds-t\">가지_1kg/pk</div><div class=\"ds-m\">구드래 · 7팩 · 입고 12/15</div></div><button class=\"ds-go\">발주</button></div><div class=\"ds-row\"><span class=\"ds-tag warn\">지금 발주</span><div class=\"ds-body\"><div class=\"ds-t\">샤오롱바오(소)_2kg/pk</div><div class=\"ds-m\">CK · 28팩 · 입고 12/13</div></div><button class=\"ds-go\">발주</button></div><div class=\"ds-row\"><span class=\"ds-tag ask\">신청</span><div class=\"ds-body\"><div class=\"ds-t\">근무 변경 신청</div><div class=\"ds-m\">승인 대기</div></div><button class=\"ds-go\">검토</button></div><div class=\"ds-row\"><span class=\"ds-tag\">입고</span><div class=\"ds-body\"><div class=\"ds-t\">양조간장</div><div class=\"ds-m\">CK · 6개</div></div><button class=\"ds-go\">입고 처리</button></div></div>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-tasks{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;background:var(--surface);border-radius:14px;padding:1rem 1.15rem 1.05rem;max-width:620px;} .ds-row{display:flex;align-items:center;gap:0.75rem;border-top:1px solid var(--line);padding:0.55rem 0;} .ds-tag{display:inline-block;min-width:3.4rem;text-align:center;font-size:0.78rem;font-weight:700;padding:0.18rem 0.5rem;border-radius:6px;background:var(--ground);color:var(--ink-subtle);} .ds-tag.hot{background:var(--danger-tint);color:var(--danger);} .ds-tag.warn{background:var(--warn-tint);color:var(--warn);} .ds-tag.ask{background:var(--blue-tint);color:var(--blue-deep);} .ds-body{flex:1;line-height:1.35;} .ds-t{font-weight:650;color:var(--ink-heading);} .ds-m{color:var(--ink-muted);font-size:0.85rem;} .ds-go{font-family:inherit;background:var(--ground);color:var(--ink-subtle);border:0;border-radius:10px;min-height:2.1rem;padding:0.2rem 0.8rem;min-width:6rem;font-weight:600;cursor:pointer;} .ds-go:hover{background:var(--line);color:var(--ink-heading);} .ds-go:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}"
+    },
+    {
+      "name": "Week Strip",
+      "kind": "custom",
+      "refersTo": "week-day",
+      "description": "이번 주 7칸: 회색 날짜 칸, 오늘은 연한 파랑 + 파랑 안쪽 고리, 휴무일은 선 고리.",
+      "html": "<div class=\"ds-week\"><div class=\"ds-d\"><div class=\"ds-dn\"><b>10</b><span>목</span></div><div class=\"ds-r\">발주<b class=\"\">0</b></div><div class=\"ds-r\">입고<b>0</b></div></div><div class=\"ds-d\"><div class=\"ds-dn\"><b>11</b><span>금</span></div><div class=\"ds-r\">발주<b class=\"\">0</b></div><div class=\"ds-r\">입고<b>0</b></div></div><div class=\"ds-d today\"><div class=\"ds-dn\"><b>12</b><span>토</span></div><div class=\"ds-r\">발주<b class=\"hot\">13</b></div><div class=\"ds-r\">입고<b>0</b></div></div><div class=\"ds-d\"><div class=\"ds-dn\"><b>13</b><span>일</span></div><div class=\"ds-r\">발주<b class=\"\">0</b></div><div class=\"ds-r\">입고<b>3</b></div></div><div class=\"ds-d off\"><div class=\"ds-dn\"><b>14</b><span>월</span></div><div class=\"ds-note\">휴무</div></div></div>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-week{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;max-width:420px;background:var(--surface);padding:12px;border-radius:14px;font-variant-numeric:tabular-nums;} .ds-d{border-radius:10px;background:var(--ground);padding:0.45rem 0.5rem 0.5rem;min-height:5.6rem;font-size:0.78rem;color:var(--ink-subtle);} .ds-d.today{background:var(--blue-tint);box-shadow:inset 0 0 0 1.5px var(--blue);} .ds-d.off{background:transparent;box-shadow:inset 0 0 0 1px var(--line);} .ds-dn{display:flex;align-items:baseline;gap:0.3rem;margin-bottom:0.35rem;} .ds-dn b{font-size:1.15rem;color:var(--ink-heading);} .ds-r{display:flex;justify-content:space-between;line-height:1.6;font-size:0.76rem;} .ds-r b{color:var(--ink-heading);font-weight:650;} .ds-r b.hot{color:var(--danger);} .ds-note{color:var(--ink-faint);}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "흰 칸 + 1px 진한 선, 포커스 시 파랑 테두리.",
+      "html": "<input class=\"ds-input\" placeholder=\"품목 검색\">",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-input{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;padding:0.5rem 0.75rem;font-size:1rem;color:var(--ink-heading);min-width:240px;outline:none;} .ds-input::placeholder{color:var(--ink-faint);} .ds-input:focus-visible,.ds-input:focus{border-color:var(--blue);}"
     },
     {
       "name": "Sidebar Menu",
       "kind": "nav",
       "refersTo": "sidebar-menu-selected",
-      "description": "가장 진한 네이비 바탕. 선택된 메뉴는 미스트 칸에 진한 네이비 글자.",
-      "html": "<nav class=\"ds-side\"><div class=\"ds-mi\">대시보드</div><div class=\"ds-mi on\">재고 입력</div><div class=\"ds-cap\">마지막 저장 10/27</div></nav>",
-      "css": ".ds-side{background:#0B1F3A;padding:0.75rem 0.4rem;width:220px;display:flex;flex-direction:column;gap:0.45rem;font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif} .ds-mi{color:#E6E9EF;padding:0.45rem 0.75rem;border-radius:6px;cursor:pointer} .ds-mi:hover{background:#1E3A60;color:#FFFFFF} .ds-mi.on{background:#E6E9EF;color:#0B1F3A;font-weight:700} .ds-cap{color:#A7B1BE;font-size:0.8rem;padding:0 0.75rem}"
+      "description": "흰 사이드바, 선택된 메뉴는 회색 면 + 진한 굵은 글자.",
+      "html": "<nav class=\"ds-side\"><a class=\"ds-item\">홈</a><a class=\"ds-item is-active\" aria-current=\"page\">시작</a><a class=\"ds-item\">달력 대시보드</a><a class=\"ds-item\">F&amp;B AI 에이전트</a></nav>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-side{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;background:var(--surface);border-right:1px solid var(--line);width:240px;padding:12px;display:flex;flex-direction:column;gap:0.2rem;} .ds-item{display:block;padding:0.5rem 0.75rem;border-radius:10px;color:var(--ink-subtle);font-weight:500;cursor:pointer;text-decoration:none;} .ds-item:hover{background:var(--ground);color:var(--ink-heading);} .ds-item.is-active{background:var(--ground);color:var(--ink-heading);font-weight:700;} .ds-item:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}"
     },
     {
-      "name": "Status Badges",
-      "kind": "chip",
-      "refersTo": "badge-problem",
-      "description": "문제가 있을 때만 색. 0이면 회색.",
-      "html": "<span class=\"ds-b red\">긴급 2</span> <span class=\"ds-b org\">확인 필요 3</span> <span class=\"ds-b gray\">양호 40</span>",
-      "css": ".ds-b{display:inline-block;font:600 0.8rem Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;padding:0.15rem 0.55rem;border-radius:6px;border:1px solid} .ds-b.red{color:#B3261E;border-color:#B3261E;background:#FBEDEC} .ds-b.org{color:#8F4F00;border-color:#8F4F00;background:#F7EDE0} .ds-b.gray{color:#566071;border-color:#C3CAD4;background:#F5F6F9}"
-    },
-    {
-      "name": "재고 입력 표 행",
-      "kind": "custom",
-      "refersTo": "card",
-      "description": "품목 · BOX · PK · 낱개 · 합계 · 확인. 확인 열이 문구로 상태를 말한다.",
-      "html": "<table class=\"ds-t\"><tr><th>품목</th><th>BOX</th><th>PK</th><th>낱개</th><th>합계</th><th>확인</th></tr><tr><td>밀가루</td><td>1</td><td>2</td><td>0</td><td>60kg = 3팩</td><td>입력함</td></tr><tr><td>설탕</td><td>0</td><td>0</td><td>0</td><td>0</td><td class=\"w\">확인 필요 · 0으로 입력</td></tr></table>",
-      "css": ".ds-t{border-collapse:collapse;font:400 15px Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;color:#2B2F36;font-variant-numeric:tabular-nums;background:#F5F6F9;border:1px solid #C3CAD4} .ds-t th{background:#CED4DC;color:#0B1F3A;text-align:left;font-weight:600} .ds-t th,.ds-t td{padding:0.45rem 0.8rem;border-bottom:1px solid #C3CAD4} .ds-t td.w{color:#8F4F00;font-weight:600}"
+      "name": "Tabs",
+      "kind": "nav",
+      "refersTo": "tab-selected",
+      "description": "밑줄 하나 탭: 선택은 먹색 글자 + 2px 먹색 밑줄.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab is-active\">발주</button><button class=\"ds-tab\">입고</button><button class=\"ds-tab\">반품</button></div>",
+      "css": ":host{--blue:#3182F6;--blue-deep:#1B64DA;--blue-tint:#E8F3FF;--ground:#F2F4F6;--surface:#FFFFFF;--ink-heading:#191F28;--ink-subtle:#4E5968;--ink-muted:#6B7684;--ink-faint:#8B95A1;--line:#E5E8EB;--line-strong:#D1D6DB;--danger:#D63A3F;--danger-tint:#FDECEC;--warn:#C76A00;--warn-tint:#FFF3E0;} .ds-tabs{font-family:Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;display:flex;gap:0.25rem;border-bottom:1px solid var(--line);} .ds-tab{font-family:inherit;background:none;border:0;padding:0.5rem 0.9rem;font-weight:600;font-size:0.87rem;color:var(--ink-muted);border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;} .ds-tab:hover{color:var(--ink-heading);} .ds-tab.is-active{color:var(--ink-heading);border-bottom-color:var(--ink-heading);} .ds-tab:focus-visible{outline:2px solid var(--blue);outline-offset:2px;}"
     }
   ],
   "narrative": {
-    "northStar": "장부 (The Ledger)",
-    "overview": "미스트색 바탕 위에 차콜 글자로 칸을 채워 가는 장부. 사용자 지정 5색을 섞어 쓰고, 면은 그림자가 아니라 1px 선으로 나누며, 색은 의미가 있는 곳에만 쓴다. 모드는 Operate(현장 입력 도구).",
+    "northStar": "정돈된 사장님 화면 (The Tidy Back Office)",
+    "overview": "**Creative North Star: \"정돈된 사장님 화면 (The Tidy Back Office)\"**\n\n토스 비즈니스·배민 사장님광장 같은 카테고리 표준 업무 화면을 제대로 만든 것이다(2026-12-12 사용자 결정, 이전 '네이비 장부' 체계는 폐기). 옅은 회색 바탕(ground) 위에 흰 면(surface)을 올려 구역을 나누고, 글자는 먹색 계열 다섯 단계로 위계를 만든다. 색은 파랑 하나뿐이고, 그 파랑은 사람이 누르거나 고른 것에만 쓴다. 빨강·주황은 문제가 있는 곳에만 나타나며, 정상 상태는 무채색으로 조용히 둔다.\n\n밀도는 높다. 노트북(1366–1536px) 한 화면에 지표·할 일·이번 주·대화를 빈 여백 없이 담고, 본문은 창 폭을 다 쓴다. 그림자·그라데이션·반짝이·로봇 아이콘처럼 'AI 티' 나는 장식은 쓰지 않는다. 깊이는 회색과 흰색의 톤 차이로만 생긴다. 한글은 앱에 담은 Pretendard Variable 한 가족, 숫자는 자리 폭을 맞춘(tabular) 형태다.",
     "keyCharacteristics": [
-      "미스트(#E6E9EF)와 카드 면(#F5F6F9)의 톤 차이로 층을 만든다.",
-      "그림자 없음, 1px 괘선(#C3CAD4), 6~8px 모서리.",
-      "네이비 포인트 = 행동·선택, 빨강·주황 = 문제, 정상 = 무채색.",
-      "사이드바는 가장 진한 네이비 바탕, 선택된 메뉴만 미스트 칸.",
-      "tabular-nums 숫자, keep-all 한글."
+      "회색 바탕 + 흰 면, 테두리 없이 톤 차이로 나눈 구역(모서리 14px).",
+      "파랑 하나 = 행동·선택. 빨강·주황 = 문제. 정상 = 무채색.",
+      "보조 버튼은 테두리 없는 회색 채움, 주 버튼은 파랑 채움(모서리 10px).",
+      "그림자·그라데이션 없음. 선은 필요한 곳에만 1px 옅은 회색.",
+      "아이콘은 Material Symbols Rounded 한 가지, 회색 가는 선(채움 0, 굵기 300).",
+      "숫자는 tabular-nums, 한글은 단어 단위 줄바꿈(keep-all)."
     ],
     "rules": [
       {
-        "name": "The Quiet Normal Rule",
-        "body": "정상 상태는 색을 입히지 않는다. 개수가 0인 상태 배지는 회색.",
+        "name": "The One Blue Rule",
+        "body": "파랑은 한 가지 계열(blue / blue-deep / blue-tint)뿐이고, 누르는 것과 고른 것에만 쓴다. 상태나 장식에 파랑을 쓰지 않는다.",
         "section": "colors"
       },
       {
-        "name": "The Navy Means Press Rule",
-        "body": "포인트 네이비는 누르거나 고른 것(행동·선택)에만 쓴다. 가장 진한 네이비는 제목·사이드바 같은 구조에만 쓴다.",
+        "name": "The Problems Only Rule",
+        "body": "빨강·주황은 문제가 있는 곳(긴급·주의·나빠진 지표)에만 쓴다. 정상 상태와 0건은 무채색으로 둔다. 문제는 색만이 아니라 '긴급', '지금 발주' 같은 글자로도 말한다.",
         "section": "colors"
       },
       {
         "name": "The Tabular Rule",
-        "body": "숫자는 항상 tabular-nums, 한글은 keep-all.",
+        "body": "앱 전체에 font-variant-numeric: tabular-nums. 숫자 열과 지표가 자리 폭 때문에 흔들리지 않는다. 한글은 word-break: keep-all.",
         "section": "typography"
       },
       {
-        "name": "The Flat Ledger Rule",
-        "body": "box-shadow는 none. 1px #C3CAD4 선이나 톤 차이로 면을 나눈다.",
+        "name": "The Grey Ground Rule",
+        "body": "구역은 회색 바탕 위 흰 면으로 나눈다. 흰 면에 테두리나 그림자를 두르지 않는다. 흰 면 안에서 다시 나눌 때는 회색 채움(ground)이나 1px 선(line)을 쓴다.",
+        "section": "elevation"
+      },
+      {
+        "name": "The No Ornament Rule",
+        "body": "그림자로 띄우기, 그라데이션, 반짝이·글로우, 로봇 얼굴 아이콘을 쓰지 않는다. 에이전트는 말풍선(forum) 아이콘으로 나타낸다.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "Do 면 구분은 1px #C3CAD4 선과 미스트 대 카드 면 톤 차이로 한다.",
-      "Do 포인트 네이비는 행동·선택에만, 빨강·주황은 문제가 있는 곳에만 쓴다.",
-      "Do 문제 상태는 색에만 의존하지 말고 문구와 아이콘으로 함께 말한다.",
-      "Do 어두운 사이드바 안의 글자는 미스트(13.58:1) 또는 슬레이트(7.61:1)만 쓴다.",
-      "Do 모서리는 6px 또는 8px."
+      "**Do** 구역은 회색 바탕(ground) 위 흰 면(surface) 14px로 나누고, 면 안의 하위 구분은 회색 채움이나 1px 선(line)으로 한다.",
+      "**Do** 파랑(blue)은 주 버튼·선택·포커스에만, 빨강(danger)·주황(warn)은 문제가 있는 곳에만 쓴다. 문제는 글자('긴급', '지금 발주')로도 말한다.",
+      "**Do** 보조 버튼은 테두리 없는 회색 채움, 주 버튼은 파랑 채움으로 한다(모서리 10px).",
+      "**Do** 모서리는 6px(태그) · 10px(버튼·입력·날짜 칸) · 12px(표·펼침 상자·대화 입력) · 14px(패널·지표 칸) 중 하나를 쓴다.",
+      "**Do** 아이콘은 Material Symbols Rounded 한 가지를 회색 가는 선(FILL 0, wght 300)으로 쓴다.",
+      "**Do** 숫자는 tabular-nums, 캡션은 ink-muted로 써서 대비를 확보한다(Streamlit 기본 캡션의 투명도 0.6은 쓰지 않는다)."
     ],
     "donts": [
-      "Don't box-shadow를 쓰지 않는다.",
-      "Don't 정상 상태에 색 배지나 바탕을 입히지 않는다.",
-      "Don't 순검정·순백 바탕을 쓰지 않는다.",
-      "Don't 상자 안에 테두리 상자를 겹치지 않는다."
+      "**Don't** 드롭 그림자로 면을 띄우지 않는다(안쪽 1–2px 고리로 테두리를 대신하는 것은 예외).",
+      "**Don't** 그라데이션·반짝이·글로우·로봇 얼굴 아이콘 같은 'AI 티' 나는 장식을 쓰지 않는다.",
+      "**Don't** 파랑 외의 두 번째 포인트 색을 들이지 않는다. 지표마다 다른 색 칩을 붙이지 않는다.",
+      "**Don't** 정상 상태나 0건에 빨강·주황·파랑 면을 입히지 않는다.",
+      "**Don't** 흰 면에 테두리 상자를 겹쳐 상자 안에 상자를 만들지 않는다."
     ]
   }
 }

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:'Noto Sans KR',sans-serif;background:#F4F5F7;color:#14181F;display:grid;grid-template-columns:220px 1fr 340px}
+.side{background:#14181F;color:#C9CED8;padding:22px 16px;display:flex;flex-direction:column;gap:12px;font-size:14px}
+.side b{color:#fff;font-size:22px;font-weight:900}.side .on{color:#14181F;background:#fff;border-radius:6px;padding:8px 10px;font-weight:700}
+main{padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{background:#fff;border-radius:8px;padding:12px 14px;border:1px solid #E2E5EA}
+.kpi p{font-size:12px;color:#5B6372}.kpi strong{font-family:'Noto Sans Mono',monospace;font-size:26px;display:block}
+.board{background:#14181F;color:#fff;border-radius:10px;padding:14px 16px;flex:1}
+.board h2{font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between}.board h2 span{color:#9AA3B2;font-weight:500;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:11px;color:#9AA3B2;text-align:left;padding:6px;font-weight:500;letter-spacing:.06em}
+td{padding:11px 6px;border-top:1px solid #2A303B}
+.t{font-family:'Noto Sans Mono',monospace;font-weight:700;font-size:18px}
+.st{font-size:12px;font-weight:700;padding:3px 8px;border-radius:4px}
+tr.chg td{background:rgba(255,176,32,.14)}tr.chg .t{color:#FFB020}
+aside{padding:18px;display:flex;flex-direction:column;gap:12px}
+.pass{background:#fff;border:1px solid #E2E5EA;border-radius:10px;display:grid;grid-template-columns:1fr 1fr;font-size:12px}
+.pass div{padding:10px;border-bottom:1px dashed #D0D4DB}.pass b{display:block;font-size:16px}
+.msg{background:#fff;border:1px solid #E2E5EA;border-radius:8px;padding:9px;font-size:13px}
+.in{margin-top:auto;border:1.5px solid #14181F;border-radius:8px;padding:10px;color:#8A93A3;font-size:13px}
+</style></head><body>
+<aside class="side"><b>ORDO</b><span class="on">오늘 보드</span><span>발주·재고</span><span>근무·인건비</span><span>교육</span><span>매출</span><span>설정</span></aside>
+<main>
+ <div class="kpis"><div class="kpi"><p>어제 매출</p><strong>4,182,000</strong></div><div class="kpi"><p>객수</p><strong>312</strong></div><div class="kpi"><p>인건비율</p><strong>21.4%</strong></div><div class="kpi"><p>이상징후</p><strong style="color:#D23B3B">3</strong></div></div>
+ <div class="board"><h2>오늘 할 일 · 마감 시각 순 <span>12/14 월 · 수원점</span></h2><table>
+  <tr><th>마감</th><th>할 일</th><th>거래처 / 직원</th><th>수량</th><th>상태</th></tr>
+  <tr><td class="t">14:00</td><td>가지_1kg/pk 발주</td><td>구드래</td><td>7팩</td><td><span class="st" style="background:#D23B3B">긴급</span></td></tr>
+  <tr><td class="t">14:00</td><td>무순_0.03kg/pk 발주</td><td>구드래</td><td>11팩</td><td><span class="st" style="background:#D23B3B">긴급</span></td></tr>
+  <tr class="chg"><td class="t">15:00</td><td>이서연 12/16 휴무 신청</td><td>대체 박준호</td><td>−8h</td><td><span class="st" style="background:#2B6DE8">승인 권장</span></td></tr>
+  <tr><td class="t">16:30</td><td>짜사이 5kg 발주</td><td>구드래</td><td>16팩</td><td><span class="st" style="background:#3A4150">지금 발주</span></td></tr>
+  <tr><td class="t">17:00</td><td>샤오롱바오 입고 확인</td><td>CK</td><td>28팩</td><td><span class="st" style="background:#3A4150">입고 예정</span></td></tr>
+  <tr><td class="t">내일</td><td>신입 3명 기물 교육</td><td>홀</td><td>—</td><td><span class="st" style="background:#3A4150">예정</span></td></tr>
+ </table></div>
+</main>
+<aside>
+ <div class="pass"><div>근무 신청<b>2건</b></div><div>교육 미완료<b>3명</b></div><div>오늘 입고<b>4품목</b></div><div>이번 주 휴무<b>12/16</b></div></div>
+ <div class="msg">16일(수) 점심 홀 1명 부족해요. 박준호 대체를 권장해요.</div>
+ <div class="in">ORDO에게 물어보세요</div>
+</aside>
+</body></html>

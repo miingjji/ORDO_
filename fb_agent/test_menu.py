@@ -67,7 +67,7 @@ class Structure(unittest.TestCase):
     def test_lookup_helpers(self):
         self.assertEqual(breadcrumb("sales-daily"), ["매출분석", "매출요약", "일자별"])
         self.assertEqual(rail_of("po-auto").id, "purchase")
-        self.assertEqual(get_leaf(menu.DEFAULT_LEAF).view, "home.dashboard")
+        self.assertEqual(get_leaf(menu.DEFAULT_LEAF).view, "home.start")
         self.assertFalse(has_leaf("nope"))
 
 

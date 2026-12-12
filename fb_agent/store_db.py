@@ -1,0 +1,136 @@
+"""ORDO 공용 저장소 (SQLite, Streamlit 비의존). 직원 휴대폰 화면과 관리자 웹이 같은 파일을 읽고 쓴다.
+
+파일 위치는 환경변수 ORDO_DB, 없으면 data/local/ordo.db (git 에 넣지 않는다).
+신청은 '대기'로 들어오고, 관리자가 decide() 를 부르기 전에는 확정되지 않는다.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import secrets
+import sqlite3
+from contextlib import closing
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+KST = timezone(timedelta(hours=9))
+PENDING, APPROVED, REJECTED, CANCELED = "대기", "승인", "반려", "취소"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS pins (name TEXT PRIMARY KEY, salt BLOB NOT NULL, hash BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, cut_hours REAL NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT '대기', created_at TEXT NOT NULL,
+    decided_at TEXT, decided_by TEXT, agent_action TEXT, substitute TEXT NOT NULL DEFAULT '', delta_hours REAL NOT NULL DEFAULT 0);
+CREATE UNIQUE INDEX IF NOT EXISTS one_open_request ON requests(name, day) WHERE status IN ('대기', '승인');
+"""
+
+
+def path() -> Path:
+    return Path(os.environ.get("ORDO_DB") or Path(__file__).resolve().parent / "data" / "local" / "ordo.db")
+
+
+def _connect() -> sqlite3.Connection:
+    p = path()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(p, timeout=10)
+    con.row_factory = sqlite3.Row
+    con.executescript(SCHEMA)
+    return con
+
+
+def _query(sql: str, args: tuple = ()) -> list[dict]:
+    with closing(_connect()) as con:
+        return [dict(r) for r in con.execute(sql, args).fetchall()]
+
+
+def _execute(sql: str, args: tuple = ()) -> int:
+    """바뀐 줄 수."""
+    with closing(_connect()) as con, con:
+        return con.execute(sql, args).rowcount
+
+
+def _now() -> str:
+    return datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+
+
+# ---------------- 직원 접속 번호 ----------------
+def _hash(pin: str, salt: bytes) -> bytes:
+    return hashlib.pbkdf2_hmac("sha256", pin.encode(), salt, 100_000)
+
+
+def set_pin(name: str, pin: str) -> None:
+    if not (pin.isdigit() and 4 <= len(pin) <= 8):
+        raise ValueError("접속 번호는 숫자 4~8자리예요.")
+    salt = secrets.token_bytes(16)
+    _execute("INSERT OR REPLACE INTO pins(name, salt, hash) VALUES (?, ?, ?)", (name, salt, _hash(pin, salt)))
+
+
+def check_pin(name: str, pin: str) -> bool:
+    row = _query("SELECT salt, hash FROM pins WHERE name = ?", (name,))
+    return bool(row) and secrets.compare_digest(row[0]["hash"], _hash(pin, row[0]["salt"]))
+
+
+def names_with_pin() -> set[str]:
+    return {r["name"] for r in _query("SELECT name FROM pins")}
+
+
+# ---------------- 신청 ----------------
+def add_request(name: str, day: date, kind: str, cut_hours: float = 0.0, note: str = "") -> bool:
+    """대기 신청을 넣는다. 같은 사람·같은 날에 대기/승인 신청이 이미 있으면 False."""
+    try:
+        _execute("INSERT INTO requests(name, day, kind, cut_hours, note, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                 (name, day.isoformat(), kind, float(cut_hours) if kind == "단축" else 0.0, note.strip(), _now()))
+    except sqlite3.IntegrityError:
+        return False
+    return True
+
+
+def requests(status: str | None = None, name: str | None = None) -> list[dict]:
+    """신청 목록(day 는 date). 대기는 오래 기다린 순, 그 밖에는 최근 것부터."""
+    cond, args = [], []
+    if status:
+        cond.append("status = ?")
+        args.append(status)
+    if name:
+        cond.append("name = ?")
+        args.append(name)
+    where = f" WHERE {' AND '.join(cond)}" if cond else ""
+    order = "ASC" if status == PENDING else "DESC"
+    rows = _query(f"SELECT * FROM requests{where} ORDER BY id {order}", tuple(args))
+    for r in rows:
+        r["day"] = date.fromisoformat(r["day"])
+    return rows
+
+
+def decide(request_id: int, approve: bool, by: str, agent_action: str = "", substitute: str = "", delta_hours: float = 0.0) -> bool:
+    """관리자의 승인·반려. 아직 '대기'인 신청만 바뀐다 (이미 처리·취소됐으면 False)."""
+    return _execute("UPDATE requests SET status = ?, decided_at = ?, decided_by = ?, agent_action = ?, substitute = ?, delta_hours = ? "
+                    "WHERE id = ? AND status = ?",
+                    (APPROVED if approve else REJECTED, _now(), by, agent_action, substitute if approve else "",
+                     float(delta_hours) if approve else 0.0, request_id, PENDING)) == 1
+
+
+def cancel(request_id: int, name: str) -> bool:
+    """직원 본인의 대기 신청만 취소."""
+    return _execute("UPDATE requests SET status = ? WHERE id = ? AND name = ? AND status = ?", (CANCELED, request_id, name, PENDING)) == 1
+
+
+def adjustments() -> dict:
+    """승인한 신청으로 바뀐 근무시간: 날짜 → ±시간."""
+    out: dict = {}
+    for r in requests(APPROVED):
+        out[r["day"]] = out.get(r["day"], 0.0) + r["delta_hours"]
+    return out
+
+
+def unavailable(day: date) -> set[str]:
+    """그날 대체 후보에서 빼야 하는 사람: 휴무 등을 신청(대기·승인)했거나 이미 대체로 들어가기로 한 사람."""
+    out = set()
+    for r in requests():
+        if r["day"] == day and r["status"] in (PENDING, APPROVED):
+            out.add(r["name"])
+            if r["status"] == APPROVED and r["substitute"]:
+                out.add(r["substitute"])
+    return out

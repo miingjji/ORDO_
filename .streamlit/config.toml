@@ -1,6 +1,6 @@
-# 네이비 테마: 사용자가 정한 5색 #0B1F3A #1F3B5C #A7B1BE #E6E9EF #2B2F36 을 섞어 쓴다. 바탕 #E6E9EF, 글자 #2B2F36, 제목·사이드바 #0B1F3A, 포인트 #1F3B5C.
-# 5색에 없는 빨강·주황은 '문제가 있는 곳'을 알리는 상태색으로만 따로 둔다.
-# 글씨체는 Pretendard (static/fonts, OFL 라이선스)를 앱에 담아 쓴다. 카드·여백·탭 같은 모양은 style.py 의 CSS 가 맡는다.
+# 업무 화면 테마 (2026-12-12): 토스 비즈니스·배민 사장님광장 수준의 정돈된 화면.
+# 바탕은 옅은 회색 #EDEFF2, 면은 흰색, 글자 #191F28, 포인트는 파랑 #3182F6 하나. 빨강·주황은 '문제가 있는 곳'에만.
+# 글씨체는 Pretendard (static/fonts, OFL 라이선스)를 앱에 담아 쓴다. 카드·여백·표 같은 모양은 style.py 의 CSS 가 맡는다.
 [server]
 enableStaticServing = true
 
@@ -9,34 +9,34 @@ toolbarMode = "minimal"   # 개발용 Deploy 버튼 같은 것을 숨긴다
 
 [theme]
 base = "light"
-primaryColor = "#1F3B5C"
-backgroundColor = "#E6E9EF"
-secondaryBackgroundColor = "#D6DBE3"
-textColor = "#2B2F36"
-borderColor = "#C3CAD4"
-linkColor = "#1F3B5C"
+primaryColor = "#3182F6"
+backgroundColor = "#EDEFF2"
+secondaryBackgroundColor = "#F2F4F6"
+textColor = "#191F28"
+borderColor = "#E5E8EB"
+linkColor = "#1B64DA"
 font = "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
 codeFont = "'D2Coding', 'Noto Sans Mono', monospace"
 baseFontSize = 15
-baseRadius = "6px"
-buttonRadius = "6px"
-showSidebarBorder = false
-headingFontSizes = ["1.9rem", "1.45rem", "1.15rem"]
-headingFontWeights = [700, 650, 650]
-metricValueFontSize = "1.7rem"
+baseRadius = "10px"
+buttonRadius = "10px"
+showSidebarBorder = true
+headingFontSizes = ["1.6rem", "1.3rem", "1.05rem"]
+headingFontWeights = [700, 700, 650]
+metricValueFontSize = "1.6rem"
 metricValueFontWeight = 700
-dataframeBorderColor = "#C3CAD4"
-dataframeHeaderBackgroundColor = "#CED4DC"
-dataframeHeaderTextColor = "#0B1F3A"
-redColor = "#B3261E"
-orangeColor = "#8F4F00"
-yellowColor = "#7A5C00"
-greenColor = "#2F6B4F"
-blueColor = "#1F3B5C"
-violetColor = "#5B4F7A"
-grayColor = "#566071"
-chartCategoricalColors = ["#1F3B5C", "#A7B1BE", "#0B1F3A", "#6E86A8", "#2B2F36", "#8E9CB0", "#3E5C84", "#C3CAD4"]
-chartSequentialColors = ["#EEF1F5", "#D9DFE8", "#C3CCD9", "#A7B1BE", "#8795AA", "#687A93", "#4D617E", "#364C6B", "#1F3B5C", "#0B1F3A"]
+dataframeBorderColor = "#E5E8EB"
+dataframeHeaderBackgroundColor = "#F9FAFB"
+dataframeHeaderTextColor = "#4E5968"
+redColor = "#D63A3F"
+orangeColor = "#C76A00"
+yellowColor = "#9A6B00"
+greenColor = "#1F8A5B"
+blueColor = "#1B64DA"
+violetColor = "#5B5BD6"
+grayColor = "#6B7684"
+chartCategoricalColors = ["#3182F6", "#B0B8C1", "#1B64DA", "#90C2FF", "#4E5968", "#D1D6DB", "#0B4BA8", "#6B7684"]
+chartSequentialColors = ["#E8F3FF", "#C9E2FF", "#90C2FF", "#64A8FF", "#4593FC", "#3182F6", "#2272EB", "#1B64DA", "#1957C2", "#194AA6"]
 
 [[theme.fontFaces]]
 family = "Pretendard"
@@ -45,8 +45,8 @@ weight = "45 920"
 style = "normal"
 
 [theme.sidebar]
-backgroundColor = "#0B1F3A"
-secondaryBackgroundColor = "#1E3A60"
-textColor = "#E6E9EF"
-primaryColor = "#A7B1BE"
-borderColor = "#1F3B5C"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F6"
+textColor = "#333D4B"
+primaryColor = "#3182F6"
+borderColor = "#E5E8EB"

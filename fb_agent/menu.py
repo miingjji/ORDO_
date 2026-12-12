@@ -46,7 +46,8 @@ def _mid(title, *leaves):
 RAILS = (
     Rail("home", ":material/home:", "홈", (
         Major("홈", "Home", (
-            _mid("대시보드", ("home-dashboard", "달력 대시보드", "home.dashboard")),
+            _mid("대시보드", ("home", "시작", "home.start"),
+                 ("home-dashboard", "달력 대시보드", "home.dashboard")),
         )),
         Major("F&B AI 에이전트", "AI Assistant", (
             _mid("AI 운영 분석",
@@ -141,7 +142,7 @@ RAILS = (
     )),
 )
 
-DEFAULT_LEAF = "home-dashboard"
+DEFAULT_LEAF = "home"
 
 
 # ---- 조회용 색인 ----

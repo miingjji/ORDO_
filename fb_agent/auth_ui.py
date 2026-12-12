@@ -2,8 +2,13 @@
 
 [auth] 시크릿이 설정되어 있으면 st.login()(OIDC)을 쓰고, 없으면 데모 모드(비밀번호 없는 이름·이메일 입력)로 동작.
 """
+import os
+import secrets
+
 import streamlit as st
 
+import accounts
+import store_db
 import style
 from config import ASSETS
 from menu import STORES, breadcrumb, icon_of
@@ -46,6 +51,27 @@ def open_auth(mode: str):
         _demo_dialog(mode)
 
 
+def _admin_pin() -> str:
+    """관리자 접속 번호 (환경변수 또는 secrets 의 ADMIN_PIN). 없으면 데모 모드라 확인하지 않는다."""
+    try:
+        return str(os.environ.get("ADMIN_PIN") or st.secrets.get("ADMIN_PIN", ""))
+    except Exception:  # secrets 파일 없음
+        return os.environ.get("ADMIN_PIN", "")
+
+
+def _staff_form():
+    st.caption("아르바이트·사원용이에요. 접속 번호는 관리자에게 받아 주세요.")
+    with st.form("staff_login", border=False):
+        name = st.text_input("이름", key="staff_login_name")
+        pin = st.text_input("접속 번호", type="password", key="staff_login_pin")
+        if st.form_submit_button("직원 로그인", icon=":material/smartphone:", width="stretch"):
+            person = accounts.find_staff(name)
+            if person and store_db.check_pin(person["name"], pin):
+                st.session_state.user = {**person, "email": "", "role": "staff"}
+                st.rerun()
+            st.error("이름 또는 접속 번호가 맞지 않아요.")
+
+
 def _demo_login(user_id: str):
     """데모 로그인: 아이디·비밀번호를 비워 둬도 들어갈 수 있다. 비밀번호는 확인하지 않고 저장하지도 않는다."""
     st.session_state.user = {"name": user_id.strip() or "데모 사용자", "email": ""}
@@ -65,13 +91,25 @@ def render_login():
             if _auth_configured():
                 st.button("로그인", icon=":material/login:", type="primary", width="stretch", on_click=st.login)
                 return
-            st.caption("데모 모드예요. 아이디·비밀번호는 비워 두고 로그인 버튼만 눌러도 들어갈 수 있어요.")
-            with st.form("login", border=False):
-                user_id = st.text_input("아이디", placeholder="비워 두어도 됩니다", autocomplete="username")
-                st.text_input("비밀번호", type="password", placeholder="비워 두어도 됩니다", autocomplete="current-password")
-                if st.form_submit_button("로그인", icon=":material/arrow_forward:", type="primary", width="stretch"):
-                    _demo_login(user_id)
-                    st.rerun()
+            admin_tab, staff_tab = st.tabs(["관리자", "직원"])
+            with admin_tab:
+                _admin_form()
+            with staff_tab:
+                _staff_form()
+
+
+def _admin_form():
+    required = _admin_pin()
+    st.caption("관리자·매니저·트레이너용이에요." if required else "데모 모드예요. 아이디·비밀번호는 비워 두고 로그인 버튼만 눌러도 들어갈 수 있어요.")
+    with st.form("login", border=False):
+        user_id = st.text_input("아이디", placeholder="비워 두어도 됩니다", autocomplete="username")
+        password = st.text_input("비밀번호", type="password", placeholder="" if required else "비워 두어도 됩니다", autocomplete="current-password")
+        if st.form_submit_button("로그인", icon=":material/arrow_forward:", type="primary", width="stretch"):
+            if required and not secrets.compare_digest(password.encode(), required.encode()):
+                st.error("비밀번호가 맞지 않아요.")
+            else:
+                _demo_login(user_id)
+                st.rerun()
 
 
 def logout():
@@ -90,16 +128,20 @@ def _toggle_agent():
     st.session_state.agent_open = not st.session_state.agent_open
 
 
-def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, show_agent: bool):
+def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, show_agent: bool, compact: bool = False):
+    """compact: 첫 화면처럼 경로·즐겨찾기 없이 제목 한 줄과 오른쪽 도구(매장·계정)만 그린다."""
     ss = st.session_state
     left, right = st.columns([5, 5], vertical_alignment="center")
     with left:
-        with st.container(horizontal=True, vertical_alignment="center"):
-            st.title(leaf_title, icon=icon_of(leaf_id), width="content")
-            fav = leaf_id in ss.favorites
-            st.button(":material/star:", key="fav_toggle", type="primary" if fav else "tertiary",
-                      help="즐겨찾기 해제" if fav else "즐겨찾기에 추가", on_click=toggle_favorite, args=(leaf_id,))
-        st.caption(" › ".join(breadcrumb(leaf_id)))
+        if compact:
+            st.subheader(leaf_title, width="content")
+        else:
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.title(leaf_title, icon=icon_of(leaf_id), width="content")
+                fav = leaf_id in ss.favorites
+                st.button(":material/star:", key="fav_toggle", type="primary" if fav else "tertiary",
+                          help="즐겨찾기 해제" if fav else "즐겨찾기에 추가", on_click=toggle_favorite, args=(leaf_id,))
+            st.caption(" › ".join(breadcrumb(leaf_id)))
     with right:
         with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
             st.selectbox("매장", STORES, index=STORES.index(ss.store), key="store_widget", on_change=_set_store,
@@ -107,9 +149,9 @@ def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, s
                          help="매장을 바꾸면 매출·인력·재고 화면이 해당 매장 기준으로 바뀝니다.")
             if show_agent:
                 if agent_mode == "dock":
-                    st.button("F&B Agent", icon=":material/smart_toy:", type="primary" if ss.agent_open else "secondary",
+                    st.button("에이전트", icon=":material/forum:", type="primary" if ss.agent_open else "secondary",
                               on_click=_toggle_agent, help="에이전트 패널 열기/닫기")
-                elif st.button("F&B Agent", icon=":material/smart_toy:", type="primary", help="에이전트를 우측 서랍으로 엽니다"):
+                elif st.button("에이전트", icon=":material/forum:", type="secondary", help="에이전트를 우측 서랍으로 엽니다"):
                     open_drawer()
             user = current_user()
             if user:

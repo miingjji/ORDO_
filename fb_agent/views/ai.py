@@ -67,4 +67,4 @@ def alerts(leaf: Leaf):
 def chat(leaf: Leaf):
     st.caption(f"'{leaf.arg}' 관련 질문을 자유롭게 해보세요. 추천 질문을 눌러도 돼요.")
     with st.container(border=True):
-        render_chat(build_context(), height=520, title=False, quick=TOPIC_QUESTIONS[leaf.arg])
+        render_chat(build_context(), height=520, title=False, quick=TOPIC_QUESTIONS[leaf.arg], box="chatbox-page")

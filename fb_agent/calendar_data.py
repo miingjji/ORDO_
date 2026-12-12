@@ -8,11 +8,11 @@ from models import StoreCalendar
 from reorder import Recommendation
 
 # 분류 -> (라벨, 배지 색, 아이콘)
-CATEGORIES = {
-    "event": ("매장 이벤트", "blue", ":material/celebration:"),
-    "sales": ("매출 이슈", "green", ":material/trending_up:"),
-    "staff": ("인력 이슈", "violet", ":material/group:"),
-    "order": ("발주·입고", "orange", ":material/local_shipping:"),
+CATEGORIES = {     # 색은 쓰지 않고(회색) 아이콘으로 구분한다 — 색은 '문제'에만 (2026-12-12 디자인 기준)
+    "event": ("매장 이벤트", "gray", ":material/celebration:"),
+    "sales": ("매출 이슈", "gray", ":material/trending_up:"),
+    "staff": ("인력 이슈", "gray", ":material/group:"),
+    "order": ("발주·입고", "blue", ":material/local_shipping:"),
     "closed": ("휴무", "gray", ":material/event_busy:"),
 }
 MANUAL_CATEGORIES = ("event", "sales", "staff")  # 사용자가 직접 추가할 수 있는 분류

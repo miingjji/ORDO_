@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:'Noto Sans KR',sans-serif;background:#F3F5F8;color:#1B2230;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:76px 1fr 360px}
+.rail{background:#1B2230;display:flex;flex-direction:column;align-items:center;gap:18px;padding-top:20px}
+.rail i{width:34px;height:34px;border-radius:10px;background:#2B3446}.rail i.on{background:#fff}
+main{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;font-weight:900}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:#fff;border-radius:12px;padding:12px 14px}
+.kpi p{font-size:12px;color:#5A6475}.kpi strong{font-size:28px;font-weight:900;display:block}.kpi em{font-style:normal;font-size:12px;color:#2E9E5B;font-weight:700}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;flex:1}
+.d{background:#fff;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;border:2px solid transparent}
+.d.today{border-color:#1B2230}
+.dot{width:46px;height:46px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:900;font-size:18px}
+.d h3{font-size:13px;color:#5A6475;font-weight:500}
+.row{display:flex;justify-content:space-between;font-size:13px;border-top:1px solid #EEF0F4;padding-top:6px}
+.row b{font-size:16px}
+.hot{color:#D83A3A}
+aside{background:#fff;padding:20px;display:flex;flex-direction:column;gap:10px;border-left:1px solid #E3E7EE}
+aside h2{font-size:15px}
+.task{display:flex;gap:10px;align-items:center;font-size:13px;padding:8px;border-radius:10px;background:#F6F7FA}
+.task .s{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none}
+.msg{background:#F6F7FA;border-radius:10px;padding:9px;font-size:13px}
+.in{margin-top:auto;border:1.5px solid #1B2230;border-radius:10px;padding:10px;color:#8A93A3;font-size:13px}
+</style></head><body>
+<nav class="rail"><i class="on"></i><i></i><i></i><i></i><i></i></nav>
+<main>
+ <h1>수원점 · 이번 주</h1>
+ <div class="kpis">
+  <div class="kpi"><p>어제 매출</p><strong>4,182,000원</strong><em>▲ 6.2%</em></div>
+  <div class="kpi"><p>객수</p><strong>312명</strong><em>객단가 13,400원</em></div>
+  <div class="kpi"><p>인건비율</p><strong>21.4%</strong><em>목표 안</em></div>
+  <div class="kpi"><p>이상징후</p><strong class="hot">3건</strong><em style="color:#D83A3A">긴급 1</em></div>
+ </div>
+ <div class="week">
+  <div class="d" style="--c:#1B2230"><div class="dot">13</div><h3>일요일</h3><div class="row">발주<b>4</b></div><div class="row">입고<b>CK 2</b></div><div class="row">근무<b>9명</b></div></div>
+  <div class="d today" style="--c:#2F6FE0"><div class="dot">14</div><h3>월요일 · 오늘</h3><div class="row">발주<b class="hot">13</b></div><div class="row">입고<b>4</b></div><div class="row">근무<b>8명</b></div></div>
+  <div class="d" style="--c:#F2C230"><div class="dot">15</div><h3>화요일</h3><div class="row">발주<b>6</b></div><div class="row">입고<b>5</b></div><div class="row">근무<b>8명</b></div></div>
+  <div class="d" style="--c:#D83A3A"><div class="dot">16</div><h3>수요일</h3><div class="row">발주<b>3</b></div><div class="row">입고<b>2</b></div><div class="row">근무<b class="hot">7명 −1</b></div></div>
+  <div class="d" style="--c:#7A5134"><div class="dot">17</div><h3>목요일</h3><div class="row">발주<b>7</b></div><div class="row">입고<b>3</b></div><div class="row">근무<b>8명</b></div></div>
+  <div class="d" style="--c:#2E9E5B"><div class="dot">18</div><h3>금요일</h3><div class="row">발주<b>5</b></div><div class="row">입고<b>6</b></div><div class="row">근무<b>10명</b></div></div>
+  <div class="d" style="--c:#F07F22"><div class="dot">19</div><h3>토요일</h3><div class="row">발주<b>2</b></div><div class="row">입고<b>4</b></div><div class="row">근무<b>11명</b></div></div>
+ </div>
+</main>
+<aside>
+ <h2>오늘 할 일</h2>
+ <div class="task" style="--c:#D83A3A"><span class="s"></span>긴급 발주 5품목 · 14:00 마감</div>
+ <div class="task" style="--c:#2F6FE0"><span class="s"></span>근무 신청 승인 대기 2건</div>
+ <div class="task" style="--c:#2F6FE0"><span class="s"></span>입고 4품목 · CK·구드래</div>
+ <div class="task" style="--c:#F2C230"><span class="s"></span>교육 미완료 3명</div>
+ <h2 style="margin-top:8px">ORDO 에이전트</h2>
+ <div class="msg">16일(수) 점심 홀 1명 부족. 이서연 휴무 승인 시 박준호 대체 권장.</div>
+ <div class="in">물어보세요</div>
+</aside>
+</body></html>

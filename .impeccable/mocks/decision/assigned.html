@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:'Noto Sans KR',sans-serif;background:#EEF2F0;color:#1A2422;font-variant-numeric:tabular-nums;display:grid;grid-template-columns:232px 1fr}
+.side{background:#0E3B36;color:#DCE8E4;padding:22px 16px;display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:900;font-size:22px;letter-spacing:-.02em;color:#fff;margin-bottom:18px}
+.zone{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;font-size:14px}
+.zone b{width:30px;height:22px;border-radius:4px;font-size:12px;display:grid;place-items:center;color:#fff}
+.zone.on{background:#fff;color:#0E3B36;font-weight:700}
+.sub{font-size:12px;color:#8FB0A8;margin:14px 10px 4px}
+main{padding:18px 22px;display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:auto auto 1fr;gap:12px}
+.top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+.top h1{font-size:22px;font-weight:900;letter-spacing:-.02em}
+.top span{font-size:13px;color:#56625F}
+.kpi{grid-column:span 3;background:#fff;border-radius:10px;padding:12px 14px;border-top:4px solid var(--c)}
+.kpi p{font-size:12px;color:#56625F;font-weight:500}
+.kpi strong{font-size:30px;font-weight:900;letter-spacing:-.03em;display:block;margin:2px 0}
+.kpi em{font-style:normal;font-size:12px;font-weight:700;color:var(--c)}
+.spark{height:22px;display:flex;align-items:flex-end;gap:3px;margin-top:6px}.spark i{flex:1;background:var(--c);opacity:.35;border-radius:2px}.spark i:last-child{opacity:1}
+.board{grid-column:span 8;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:auto 1fr;gap:12px}
+.tile{background:var(--c);color:#fff;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;justify-content:space-between;min-height:150px}
+.tile .code{font-size:12px;font-weight:700;opacity:.85}
+.tile .n{font-size:64px;font-weight:900;line-height:1;letter-spacing:-.04em}
+.tile .t{font-size:15px;font-weight:700}
+.tile .go{font-size:12px;opacity:.9}
+.list{grid-column:1/-1;background:#fff;border-radius:12px;padding:12px 16px}
+.list h2,.card h2{font-size:14px;font-weight:700;margin-bottom:8px;display:flex;justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:7px 4px;border-top:1px solid #E3E8E6}
+.pill{font-size:11px;font-weight:700;padding:2px 7px;border-radius:99px;color:#fff}
+.right{grid-column:span 4;display:grid;grid-template-rows:auto 1fr;gap:12px}
+.card{background:#fff;border-radius:12px;padding:12px 14px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:11px}
+.day{border-radius:6px;background:#F3F6F5;padding:5px;min-height:70px}
+.day b{font-size:15px;display:block}
+.day.today{outline:2px solid #0E3B36}
+.ev{display:block;height:6px;border-radius:3px;margin-top:4px;background:var(--c)}
+.chat{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.msg{background:#F3F6F5;border-radius:10px;padding:8px 10px}
+.msg.me{background:#0E3B36;color:#fff;align-self:flex-end}
+.input{margin-top:auto;border:1.5px solid #0E3B36;border-radius:10px;padding:10px;color:#7A8784;font-size:13px}
+</style></head><body>
+<aside class="side">
+ <div class="brand">ORDO</div>
+ <div class="zone on"><b style="background:#0E3B36">H</b>오늘 한눈에</div>
+ <div class="sub">구역</div>
+ <div class="zone"><b style="background:#E8742A">S</b>발주·재고</div>
+ <div class="zone"><b style="background:#2D5BD8">T</b>근무·인건비</div>
+ <div class="zone"><b style="background:#C2367A">G</b>교육</div>
+ <div class="zone"><b style="background:#1E9E6A">R</b>매출</div>
+ <div class="sub">설정</div><div class="zone">매장·품목·계정</div>
+</aside>
+<main>
+ <div class="top"><h1>수원점 · 12월 12일 토요일</h1><span>마지막 매출 반영 12/11 22:10 · 김매니저</span></div>
+ <div class="kpi" style="--c:#1E9E6A"><p>어제 매출</p><strong>4,182,000원</strong><em>▲ 6.2% 전주 같은 요일</em><div class="spark"><i style="height:40%"></i><i style="height:55%"></i><i style="height:48%"></i><i style="height:70%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:74%"></i></div></div>
+ <div class="kpi" style="--c:#1E9E6A"><p>어제 객수 · 객단가</p><strong>312명</strong><em>객단가 13,400원</em><div class="spark"><i style="height:50%"></i><i style="height:60%"></i><i style="height:45%"></i><i style="height:66%"></i><i style="height:58%"></i><i style="height:77%"></i><i style="height:70%"></i></div></div>
+ <div class="kpi" style="--c:#2D5BD8"><p>12월 인건비율 (L%)</p><strong>21.4%</strong><em>목표 22% 안</em><div class="spark"><i style="height:60%"></i><i style="height:64%"></i><i style="height:58%"></i><i style="height:52%"></i><i style="height:57%"></i><i style="height:55%"></i><i style="height:54%"></i></div></div>
+ <div class="kpi" style="--c:#B3261E"><p>이상징후</p><strong>3건</strong><em>긴급 1 · 우유 소진 빠름</em><div class="spark"><i style="height:20%"></i><i style="height:20%"></i><i style="height:40%"></i><i style="height:20%"></i><i style="height:60%"></i><i style="height:40%"></i><i style="height:80%"></i></div></div>
+ <section class="board">
+  <div class="tile" style="--c:#E8742A"><span class="code">S1 · 발주</span><span class="n">13</span><span class="t">오늘 발주할 품목</span><span class="go">긴급 5 포함 →</span></div>
+  <div class="tile" style="--c:#E8742A;filter:brightness(.92)"><span class="code">S2 · 입고</span><span class="n">4</span><span class="t">오늘 입고 예정</span><span class="go">CK 2 · 구드래 2 →</span></div>
+  <div class="tile" style="--c:#2D5BD8"><span class="code">T1 · 근무 신청</span><span class="n">2</span><span class="t">승인 대기</span><span class="go">대체 후보 있음 →</span></div>
+  <div class="tile" style="--c:#C2367A"><span class="code">G1 · 교육</span><span class="n">3</span><span class="t">교육 미완료 직원</span><span class="go">단독 배치 금지 →</span></div>
+  <div class="list"><h2>지금 처리할 것 <span style="color:#56625F;font-weight:500">마감 순</span></h2><table>
+   <tr><td><span class="pill" style="background:#B3261E">긴급</span></td><td>가지_1kg/pk</td><td>구드래 · 7팩</td><td>오늘 14:00 마감</td><td style="color:#E8742A;font-weight:700">발주 →</td></tr>
+   <tr><td><span class="pill" style="background:#B3261E">긴급</span></td><td>무순_0.03kg/pk</td><td>구드래 · 11팩</td><td>오늘 14:00 마감</td><td style="color:#E8742A;font-weight:700">발주 →</td></tr>
+   <tr><td><span class="pill" style="background:#2D5BD8">신청</span></td><td>이서연 · 12/16 휴무</td><td>대체: 박준호</td><td>승인 권장</td><td style="color:#2D5BD8;font-weight:700">검토 →</td></tr>
+   <tr><td><span class="pill" style="background:#8F4F00">주의</span></td><td>닭고기샤오롱바오_470g</td><td>CK · 13팩</td><td>내일 입고</td><td style="color:#E8742A;font-weight:700">확인 →</td></tr>
+  </table></div>
+ </section>
+ <section class="right">
+  <div class="card"><h2>이번 주 <span style="color:#56625F;font-weight:500">12/13–12/19</span></h2><div class="week">
+   <div class="day"><b>13</b>일<span class="ev" style="--c:#E8742A"></span></div><div class="day today"><b>14</b>월<span class="ev" style="--c:#E8742A"></span><span class="ev" style="--c:#2D5BD8"></span></div><div class="day"><b>15</b>화<span class="ev" style="--c:#E8742A"></span><span class="ev" style="--c:#C2367A"></span></div><div class="day"><b>16</b>수<span class="ev" style="--c:#2D5BD8"></span></div><div class="day"><b>17</b>목<span class="ev" style="--c:#E8742A"></span></div><div class="day"><b>18</b>금<span class="ev" style="--c:#1E9E6A"></span></div><div class="day"><b>19</b>토<span class="ev" style="--c:#E8742A"></span></div>
+  </div></div>
+  <div class="card chat"><h2>ORDO 에이전트</h2>
+   <div class="msg me">이번 주 인력 부족한 날 있어?</div>
+   <div class="msg">16일(수) 점심 홀이 1명 부족해요. 이서연 휴무 신청을 승인하면 박준호를 대체로 넣는 걸 권장해요.</div>
+   <div class="input">재고·발주·근무·교육에 대해 물어보세요</div></div>
+ </section>
+</main></body></html>

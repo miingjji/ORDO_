@@ -1,5 +1,6 @@
 """교육: 매뉴얼 기반 1:1 교육자료 에이전트 화면. 판단·검색·생성은 training_agent 에 있고 여기서는 입력과 결과만 그린다."""
 import os
+from html import escape
 from datetime import datetime
 
 import streamlit as st
@@ -71,6 +72,26 @@ def _decision(p: ta.Plan):
             st.caption(f":material/event_note: {n}")
 
 
+ROLES = ["전체", "서버", "캐셔", "러너", ta.COMMON]
+
+
+def _manual_toc():
+    """결과가 없을 때 아래 빈 자리에 매뉴얼 목차를 보여 준다 — 어떤 부분을 요청할 수 있는지 바로 보이게."""
+    chunks = ta.manual_chunks()
+    with st.container(key="panel-toc", border=False):
+        counts = {r: sum(r in c.roles for c in chunks) for r in ROLES[1:]}
+        with st.container(horizontal=True, vertical_alignment="center", key="head-toc"):
+            st.html(f'<h4>교육할 수 있는 매뉴얼 내용<span class="head-count">{len(chunks)}쪽</span></h4>', width="content")
+            st.space("stretch")
+            pick = st.segmented_control("역할", ROLES, default="전체", key="tr_toc_role", label_visibility="collapsed",
+                                        format_func=lambda r: r if r == "전체" else f"{r} {counts[r]}")
+        shown = [c for c in chunks if pick in (None, "전체") or pick in c.roles]
+        rows = "".join(f'<tr><td class="pg">{c.page}</td><td>{escape(c.title.split("— ")[-1])}</td>'
+                       f'<td class="rl">{" · ".join(sorted(c.roles))}</td></tr>' for c in shown)
+        with st.container(height=400, border=False, key="toc-body"):
+            st.html(f'<table class="toc"><thead><tr><th>쪽</th><th>내용</th><th>역할</th></tr></thead><tbody>{rows}</tbody></table>')
+
+
 @register("hr.training")
 def training(leaf: Leaf):
     if not ta.manual_chunks():
@@ -111,7 +132,7 @@ def training(leaf: Leaf):
 
     p = ss.get("tr_plan")
     if not p:
-        return
+        return _manual_toc()
     _decision(p)
     if ss.get("tr_error"):
         st.error(ss.tr_error, icon=":material/error:")

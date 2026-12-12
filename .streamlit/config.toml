@@ -1,7 +1,6 @@
-# Peoplo 느낌 테마 (2026-12-01 사용자 지정, Figma 커뮤니티 'Peoplo — HR Management Dashboard' 기반):
-# 연한 파스텔 그라데이션 바탕 + 반투명 흰 카드 + 파랑→하늘 포인트. 글자 #1E2340(제목)·#2E3350(본문)·#6B7190(보조).
-# 상태색(초록·주황·분홍·보라)은 알약·배지·일정 카드에만 쓰고, 항상 글자 라벨과 함께 쓴다.
-# 글씨체는 Pretendard (static/fonts, OFL 라이선스). 그라데이션·블러·카드 모양은 style.py 의 CSS 가 맡는다.
+# 업무 화면 테마 (2026-12-12): 토스 비즈니스·배민 사장님광장 수준의 정돈된 화면.
+# 바탕은 옅은 회색 #EDEFF2, 면은 흰색, 글자 #191F28, 포인트는 파랑 #3182F6 하나. 빨강·주황은 '문제가 있는 곳'에만.
+# 글씨체는 Pretendard (static/fonts, OFL 라이선스)를 앱에 담아 쓴다. 카드·여백·표 같은 모양은 style.py 의 CSS 가 맡는다.
 [server]
 enableStaticServing = true
 
@@ -10,34 +9,35 @@ toolbarMode = "minimal"   # 개발용 Deploy 버튼 같은 것을 숨긴다
 
 [theme]
 base = "light"
-primaryColor = "#4F63F0"
-backgroundColor = "#F3F4FB"
-secondaryBackgroundColor = "#E9EBF8"
-textColor = "#2E3350"
-borderColor = "#DFE2F1"
-linkColor = "#4F63F0"
+primaryColor = "#3182F6"
+backgroundColor = "#EDEFF2"
+secondaryBackgroundColor = "#F2F4F6"
+textColor = "#191F28"
+borderColor = "#E5E8EB"
+linkColor = "#1B64DA"
 font = "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
 codeFont = "'D2Coding', 'Noto Sans Mono', monospace"
-baseFontSize = 16
-baseRadius = "12px"
-buttonRadius = "999px"
-showSidebarBorder = false
-headingFontSizes = ["1.95rem", "1.4rem", "1.12rem"]
-headingFontWeights = [750, 700, 650]
-metricValueFontSize = "1.75rem"
-metricValueFontWeight = 750
-dataframeBorderColor = "#E3E6F3"
-dataframeHeaderBackgroundColor = "#EEF0FB"
-dataframeHeaderTextColor = "#1E2340"
-redColor = "#D63E64"
-orangeColor = "#C26A0E"
-yellowColor = "#9A7400"
-greenColor = "#148A62"
-blueColor = "#4F63F0"
-violetColor = "#7B55E0"
-grayColor = "#6B7190"
-chartCategoricalColors = ["#5B6CF7", "#2BB3E0", "#9B6BF0", "#F09A30", "#E8507A", "#1FA97A", "#A9AFC9", "#2E3350"]
-chartSequentialColors = ["#EEF0FE", "#DCE1FD", "#C6CEFB", "#AFBAF9", "#97A5F8", "#7F8FF7", "#6879F5", "#5466EE", "#4253D9", "#3442B8"]
+baseFontSize = 15
+baseRadius = "10px"
+buttonRadius = "10px"
+showSidebarBorder = true
+headingFontSizes = ["1.6rem", "1.3rem", "1.05rem"]
+headingFontWeights = [700, 700, 650]
+metricValueFontSize = "1.6rem"
+metricValueFontWeight = 700
+dataframeBorderColor = "#E5E8EB"
+dataframeHeaderBackgroundColor = "#F9FAFB"
+dataframeHeaderTextColor = "#4E5968"
+redColor = "#D63A3F"
+orangeColor = "#C76A00"
+yellowColor = "#9A6B00"
+greenColor = "#1F8A5B"
+blueColor = "#1B64DA"
+violetColor = "#5B5BD6"
+grayColor = "#6B7684"
+chartCategoricalColors = ["#3182F6", "#B0B8C1", "#1B64DA", "#90C2FF", "#4E5968", "#D1D6DB", "#0B4BA8", "#6B7684"]
+chartSequentialColors = ["#E8F3FF", "#C9E2FF", "#90C2FF", "#64A8FF", "#4593FC", "#3182F6", "#2272EB", "#1B64DA", "#1957C2", "#194AA6"]
+
 [[theme.fontFaces]]
 family = "Pretendard"
 url = "app/static/fonts/PretendardVariable.woff2"
@@ -45,8 +45,8 @@ weight = "45 920"
 style = "normal"
 
 [theme.sidebar]
-backgroundColor = "#F7F8FD"
-secondaryBackgroundColor = "#EEF0FA"
-textColor = "#2E3350"
-primaryColor = "#4F63F0"
-borderColor = "#E3E6F3"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F4F6"
+textColor = "#333D4B"
+primaryColor = "#3182F6"
+borderColor = "#E5E8EB"

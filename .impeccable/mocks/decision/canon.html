@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1440px;height:900px;overflow:hidden;font-family:'Noto Sans KR',sans-serif;background:#F5F7FB;color:#111827;display:grid;grid-template-columns:240px 1fr}
+.side{background:#fff;border-right:1px solid #E5E7EB;padding:22px 16px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.side b{font-size:20px;margin-bottom:16px}.side span{padding:9px 10px;border-radius:8px;color:#4B5563}.side .on{background:#EEF2FF;color:#3B6CF6;font-weight:700}
+main{padding:22px 26px;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:auto auto 1fr;gap:16px}
+h1{grid-column:1/-1;font-size:22px}
+.kpi{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi p{font-size:13px;color:#6B7280}.kpi strong{font-size:26px;display:block;margin:4px 0}.kpi em{font-style:normal;font-size:12px;color:#16A34A}
+.card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.chart{grid-column:span 3}.todo{grid-column:span 1}
+.bars{display:flex;align-items:flex-end;gap:10px;height:260px;margin-top:14px}.bars i{flex:1;background:#3B6CF6;border-radius:4px 4px 0 0;opacity:.8}
+li{list-style:none;font-size:13px;padding:9px 0;border-top:1px solid #F0F1F4}
+</style></head><body>
+<aside class="side"><b>ORDO</b><span class="on">대시보드</span><span>발주·재고</span><span>근무·인건비</span><span>교육</span><span>매출</span><span>AI 에이전트</span><span>설정</span></aside>
+<main>
+ <h1>대시보드</h1>
+ <div class="kpi"><p>어제 매출</p><strong>4,182,000원</strong><em>+6.2%</em></div>
+ <div class="kpi"><p>객수</p><strong>312명</strong><em>+3.1%</em></div>
+ <div class="kpi"><p>인건비율</p><strong>21.4%</strong><em>목표 안</em></div>
+ <div class="kpi"><p>오늘 발주</p><strong>13품목</strong><em style="color:#DC2626">긴급 5</em></div>
+ <div class="card chart"><b>최근 14일 매출</b><div class="bars"><i style="height:50%"></i><i style="height:62%"></i><i style="height:58%"></i><i style="height:70%"></i><i style="height:80%"></i><i style="height:92%"></i><i style="height:66%"></i><i style="height:54%"></i><i style="height:60%"></i><i style="height:63%"></i><i style="height:72%"></i><i style="height:85%"></i><i style="height:95%"></i><i style="height:70%"></i></div></div>
+ <div class="card todo"><b>할 일</b><ul><li>긴급 발주 5품목</li><li>근무 신청 승인 2건</li><li>입고 4품목</li><li>교육 미완료 3명</li><li>이상징후 3건</li></ul></div>
+</main></body></html>

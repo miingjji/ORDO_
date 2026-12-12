@@ -5,6 +5,8 @@ import streamlit as st
 import labor_data
 import sales_data
 import staffing_agent as sa
+import accounts
+import store_db
 from menu import Leaf
 from views import register
 from state import get_today
@@ -93,7 +95,7 @@ def labor_ratio(leaf: Leaf):
 
 
 MARK = {"부족": ":red-badge[:material/arrow_downward: 부족]", "여유": ":orange-badge[:material/arrow_upward: 여유]", "적정": "적정"}
-STATUS_COLOR = {"적정": "#5B6CF7", "부족": "#E8507A", "여유": "#F09A30"}
+STATUS_COLOR = {"적정": "#3182F6", "부족": "#D63A3F", "여유": "#C76A00"}
 
 
 def _staffing_chart(p, ym: str):
@@ -103,11 +105,11 @@ def _staffing_chart(p, ym: str):
     d["날짜"] = pd.to_datetime(d["날짜"])
     d = d[d["필요_중앙"].notna() | d["스케줄시간"].notna()]
     x = alt.X("날짜:T", axis=alt.Axis(format="%m-%d", labelAngle=0, title=None))
-    band = alt.Chart(d).mark_area(color="#B9C2F8", opacity=0.4).encode(
+    band = alt.Chart(d).mark_area(color="#B0B8C1", opacity=0.35).encode(
         x=x, y=alt.Y("필요_하한:Q", title="홀 근무시간(시간)"), y2="필요_상한:Q",
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), alt.Tooltip("필요_하한:Q", format=",.0f", title="필요 하한"),
                  alt.Tooltip("필요_상한:Q", format=",.0f", title="필요 상한")])
-    mid = alt.Chart(d).mark_line(color="#7B55E0", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
+    mid = alt.Chart(d).mark_line(color="#6E86A8", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
     bars = alt.Chart(d[d["스케줄시간"].notna()]).mark_bar(size=9, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
         x=x, y="스케줄시간:Q",
         color=alt.Color("판단:N", scale=alt.Scale(domain=list(STATUS_COLOR), range=list(STATUS_COLOR.values())),
@@ -115,7 +117,7 @@ def _staffing_chart(p, ym: str):
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "요일:N", alt.Tooltip("스케줄시간:Q", format=",.1f", title="스케줄(시간)"),
                  alt.Tooltip("인원:Q", title="인원(명)"), alt.Tooltip("필요_중앙:Q", format=",.0f", title="필요(시간)"), "판단:N"])
     st.altair_chart((band + mid + bars).properties(height=320, title=alt.TitleParams(f"{ym} 홀 근무시간 — 막대: 스케줄 · 띠: 필요 범위 · 점선: 필요 중앙",
-                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#1E2340")),
+                                                                                     anchor="start", fontSize=13, fontWeight=600, color="#333D4B")),
                     width="stretch", alt=f"{ym} 일자별 홀 스케줄 근무시간과 필요 범위")
 
 
@@ -159,8 +161,8 @@ def staffing(leaf: Leaf):
                     "- 기준은 '이 매장이 평소 이 매출에 배치하던 수준'이에요. 대기 시간·불만 같은 서비스 품질 자료가 없어서, 평소 수준 자체가 적정한지는 판단하지 못해요.")
 
 
-ACTION_BADGE = {"승인": ":green-badge[:material/check_circle: 승인 추천]", "승인+연장": ":green-badge[:material/more_time: 승인 + 근무 연장]",
-                "대체 후 승인": ":blue-badge[:material/swap_horiz: 대체 후 승인]", "보류": ":red-badge[:material/pause_circle: 보류 추천]",
+ACTION_BADGE = {"승인": ":green-badge[:material/check_circle: 승인 권장]", "승인+연장": ":blue-badge[:material/more_time: 대체 후 승인 (근무 연장)]",
+                "대체 후 승인": ":blue-badge[:material/swap_horiz: 대체 후 승인]", "보류": ":red-badge[:material/pause_circle: 보류 권장]",
                 "변경 없음": ":gray-badge[:material/remove: 변경 없음]"}
 
 
@@ -175,7 +177,7 @@ def _goal_card(ym: str, adjust: dict, n_done: int):
         st.markdown(f"**:material/flag: 에이전트 목표** · {ym} — {sa.GOAL}")
         kpis([("목표 달성", "달성" if g["달성"] else "미달성", f"판단한 영업일 {g['판단']}일"),
               ("부족한 날", f"{g['부족']}일", "처리한 신청 반영"), ("여유 있는 날", f"{g['여유']}일", None),
-              ("처리한 신청", f"{n_done}건", "이번 접속")])
+              ("승인한 신청", f"{n_done}건", "이 달")], key=f"goal-{ym}-")
 
 
 def _goal_effect(dec, ym: str, adjust: dict):
@@ -193,7 +195,7 @@ def _goal_effect(dec, ym: str, adjust: dict):
     st.markdown(f":material/flag: {msg}")
 
 
-def _decision_card(dec, ym: str | None = None, adjust: dict | None = None):
+def _decision_card(dec, ym: str | None = None, adjust: dict | None = None, key: str = ""):
     with st.container(border=True):
         st.markdown(f"**:material/psychology: 에이전트 판단** {ACTION_BADGE[dec.action]}")
         st.markdown(dec.reason)
@@ -202,7 +204,7 @@ def _decision_card(dec, ym: str | None = None, adjust: dict | None = None):
         if dec.rng:
             _, lo, hi = dec.rng
             kpis([("근무 코드", dec.shift or "—", f"{dec.lost_hours:,.1f}시간 빠짐"), ("그날 홀 근무시간", f"{dec.before:,.1f} → {dec.after:,.1f}시간", None),
-                  ("필요 범위", f"{lo:,.0f}~{hi:,.0f}시간", "2주 전 매출 예측 기준")])
+                  ("필요 범위", f"{lo:,.0f}~{hi:,.0f}시간", "2주 전 매출 예측 기준")], key=key)
         for n in dec.notes:
             st.caption(f":material/info: {n}")
         if dec.candidates:
@@ -217,39 +219,89 @@ def _decision_card(dec, ym: str | None = None, adjust: dict | None = None):
 def requests(leaf: Leaf):
     if not labor_data.available():
         return no_data(NO_FILES)
-    ss = st.session_state
-    ss.setdefault("hr_requests", [])
-    ss.setdefault("hr_adjust", {})       # 처리한 신청으로 바뀐 근무시간: 날짜 → ±시간 (이번 접속 동안)
     rows = sa._foh_rows()
     first, last = rows["date"].min(), rows["date"].max()
-    st.caption(":material/psychology: 홀 직원의 휴무·연차·대휴·근무 단축 신청을 넣으면, 스케줄 에이전트가 그날 빠지는 시간과 필요 근무시간 범위를 보고 "
-               f"**승인 / 근무 연장 / 대체 후 승인 / 보류** 중 하나를 골라 추천해요. 스케줄 자료는 {first:%Y-%m-%d}~{last:%Y-%m-%d}까지 있어요.")
-    with st.container(border=True):
-        c1, c2, c3, c4 = st.columns([2, 2, 2, 1.4])
-        day = c1.date_input("날짜", value=min(max(get_today(), first), last), min_value=first, max_value=last, key="hr_req_day")
-        names = sorted(rows[(rows["월"] == f"{day:%Y-%m}") & rows["집계"]]["이름"].unique())
-        name = c2.selectbox("이름", names, key="hr_req_name", help="고른 날짜가 속한 달의 홀 명단이에요.")
-        kind = c3.selectbox("종류", sa.REQUEST_KINDS, key="hr_req_kind")
-        cut = c4.number_input("단축(시간)", 0.5, 8.0, 2.0, 0.5, key="hr_req_cut", disabled=kind != "단축")
-        go = st.button("에이전트에게 판단 맡기기", type="primary", icon=":material/psychology:")
-    _goal_card(f"{day:%Y-%m}", ss.hr_adjust, len(ss.hr_requests))
-    if go and name:
-        ss.hr_req_dec = sa.evaluate_request(name, day, kind, cut, adjust=ss.hr_adjust)
-    dec = ss.get("hr_req_dec")
-    if dec:
-        _decision_card(dec, f"{dec.day:%Y-%m}", ss.hr_adjust)
-        if dec.action != "변경 없음":
-            b1, b2, _ = st.columns([1, 1, 3])
-            if b1.button("승인", icon=":material/check:", key="hr_req_ok", width="stretch"):
-                ss.hr_adjust[dec.day] = ss.hr_adjust.get(dec.day, 0.0) + sa.delta_if(dec, follow=dec.action != "보류")   # 보류 추천을 승인하면 그냥 승인과 같다
-                ss.hr_requests.append({"날짜": dec.day, "이름": dec.name, "종류": dec.kind, "에이전트 추천": dec.action, "관리자 결정": "승인",
-                                       "대체": dec.candidates[0].name if dec.action == "대체 후 승인" else ""})
-                ss.hr_req_dec = None
-                st.rerun()
-            if b2.button("보류", icon=":material/pause:", key="hr_req_hold", width="stretch"):
-                ss.hr_requests.append({"날짜": dec.day, "이름": dec.name, "종류": dec.kind, "에이전트 추천": dec.action, "관리자 결정": "보류", "대체": ""})
-                ss.hr_req_dec = None
-                st.rerun()
-    if ss.hr_requests:
-        st.markdown("**처리한 신청** (이번 접속 동안만 보관돼요)")
-        st.dataframe(ss.hr_requests, hide_index=True, width="stretch")
+    st.caption(":material/psychology: 직원이 휴대폰에서 보낸 신청이 여기에 쌓여요. 에이전트는 그날 빠지는 시간과 필요 근무시간 범위를 보고 "
+               f"**승인 권장 / 대체 후 승인 / 보류 권장**을 이유와 함께 추천하고, 확정은 관리자가 해요. 스케줄 자료는 {first:%Y-%m-%d}~{last:%Y-%m-%d}까지 있어요.")
+    _queue()
+    with st.expander("직원 대신 신청 넣기", icon=":material/edit_calendar:"):
+        _manual_form(rows, first, last)
+    with st.expander("직원 접속 번호 발급", icon=":material/key:"):
+        _pin_form()
+
+
+@st.fragment(run_every=5)       # 직원이 새로 보낸 신청이 새로고침 없이 뜬다
+def _queue():
+    rows = sa._foh_rows()
+    last = rows["date"].max()
+    pending, adjust = store_db.requests(store_db.PENDING), store_db.adjustments()
+    approved = store_db.requests(store_db.APPROVED)
+    st.markdown(f"#### 대기 중인 신청 {len(pending)}건")
+    if not pending:
+        st.info("대기 중인 신청이 없어요.", icon=":material/inbox:")
+    months = sorted({f"{r['day']:%Y-%m}" for r in pending if r["day"] <= last})
+    for ym in months:
+        _goal_card(ym, adjust, sum(f"{r['day']:%Y-%m}" == ym for r in approved))
+    for r in pending:
+        _request_card(r, last, adjust)
+    done = [r for r in store_db.requests() if r["status"] != store_db.PENDING]
+    if done:
+        st.markdown("**처리한 신청**")
+        st.dataframe([{"날짜": r["day"], "이름": r["name"], "종류": r["kind"], "상태": r["status"], "에이전트 추천": r["agent_action"] or "",
+                       "대체": r["substitute"], "처리": r["decided_at"] or ""} for r in done], hide_index=True, width="stretch")
+
+
+def _request_card(r: dict, last, adjust: dict):
+    st.markdown(f"**{r['name']}** · {r['day']:%m/%d}({'월화수목금토일'[r['day'].weekday()]}) {r['kind']}"
+                + (f" {r['cut_hours']:g}시간" if r["kind"] == "단축" else "") + f" · {r['created_at']} 접수" + (f" · {r['note']}" if r["note"] else ""))
+    dec = None
+    person = accounts.find_staff(r["name"])
+    if person and person["dept"] != "FOH":
+        st.caption(f":material/info: {person['dept']} 인원은 필요 근무시간 모델이 없어 추천 없이 직접 판단해 주세요.")
+    elif r["day"] > last:
+        st.caption(":material/info: 이 날짜의 스케줄이 아직 없어 추천할 수 없어요.")
+    else:
+        dec = sa.evaluate_request(r["name"], r["day"], r["kind"], r["cut_hours"], adjust=adjust,
+                                  unavailable=store_db.unavailable(r["day"]))
+        _decision_card(dec, f"{r['day']:%Y-%m}", adjust, key=f"req{r['id']}-")
+    b1, b2, _ = st.columns([1, 1, 3])
+    for col, label, approve in ((b1, "승인", True), (b2, "반려", False)):
+        col.button(label, key=f"hr_req_{label}_{r['id']}", width="stretch", icon=":material/check:" if approve else ":material/close:",
+                   on_click=_decide, args=(r["id"], approve, dec))
+    st.divider()
+
+
+def _decide(request_id: int, approve: bool, dec):
+    action = dec.action if dec else ""
+    sub = dec.candidates[0].name if dec and dec.action == "대체 후 승인" else ""
+    delta = sa.delta_if(dec, follow=dec.action != "보류") if dec else 0.0      # 보류 추천을 승인하면 그냥 승인과 같다
+    store_db.decide(request_id, approve, st.session_state.user["name"] if st.session_state.get("user") else "", action, sub, delta)
+
+
+def _manual_form(rows, first, last):
+    c1, c2, c3, c4 = st.columns([2, 2, 2, 1.4])
+    day = c1.date_input("날짜", value=min(max(get_today(), first), last), min_value=first, max_value=last, key="hr_req_day")
+    names = sorted(rows[(rows["월"] == f"{day:%Y-%m}") & rows["집계"]]["이름"].unique())
+    name = c2.selectbox("이름", names, key="hr_req_name", help="고른 날짜가 속한 달의 홀 명단이에요.")
+    kind = c3.selectbox("종류", sa.REQUEST_KINDS, key="hr_req_kind")
+    cut = c4.number_input("단축(시간)", 0.5, 8.0, 2.0, 0.5, key="hr_req_cut", disabled=kind != "단축")
+    if st.button("대기열에 넣기", icon=":material/add:", key="hr_req_add") and name:
+        if store_db.add_request(name, day, kind, cut, "관리자 입력"):
+            st.rerun()
+        st.warning("그 날짜에는 이미 대기 중이거나 승인된 신청이 있어요.")
+
+
+def _pin_form():
+    roster = accounts.staff_roster()
+    have = store_db.names_with_pin()
+    st.caption("아르바이트·사원이 휴대폰에서 로그인할 때 쓰는 번호예요. 다시 발급하면 이전 번호는 쓸 수 없어요.")
+    c1, c2 = st.columns([2, 2])
+    name = c1.selectbox("직원", [s["name"] for s in roster], key="hr_pin_name",
+                        format_func=lambda n: f"{n} (발급됨)" if n in have else n)
+    pin = c2.text_input("새 접속 번호 (숫자 4~8자리)", type="password", key="hr_pin_value")
+    if st.button("발급", icon=":material/key:", key="hr_pin_set") and name:
+        try:
+            store_db.set_pin(name, pin)
+            st.success(f"{name}님의 접속 번호를 발급했어요.")
+        except ValueError as e:
+            st.error(str(e))

@@ -25,3 +25,6 @@ fb_agent/data/organized/
 # Streamlit 설치가 만드는 skill 바로가기 (venv 를 가리킴)
 .agents/
 .claude/skills/developing-with-streamlit
+
+# ORDO 공용 저장소 (신청·접속 번호)
+fb_agent/data/local/

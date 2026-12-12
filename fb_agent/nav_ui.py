@@ -56,7 +56,6 @@ def _leaf_button(leaf: Leaf, current_id: str, prefix: str, sub: str = ""):
 
 def _panel(rail_id: str, current_id: str):
     rail = rail_by_id(rail_id)
-    st.caption(f"{rail.label}")
     if rail.id == FAV_RAIL:
         favs = [get_leaf(i) for i in ss.favorites if has_leaf(i)]
         if not favs:

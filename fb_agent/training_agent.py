@@ -412,7 +412,7 @@ def generate(p: Plan, api_key: str, model: str = MODEL, post=_post) -> tuple[dic
     # 무료 모델 서버는 형식 강제를 지원하지 않는 곳이 많아 강제하지 않는다(require_parameters 를 켜면 404).
     # 대신 답에서 JSON 을 골라 읽고(parse_json), validate 가 근거 없는 항목을 버린다.
     try:
-        status, data = post(OPENROUTER_URL, {"Authorization": f"Bearer {api_key}", "X-Title": "F&B Pilot"}, body)
+        status, data = post(OPENROUTER_URL, {"Authorization": f"Bearer {api_key}", "X-Title": "ORDO"}, body)
     except Exception as e:      # 연결 실패·시간 초과
         raise GenerationError(f"OpenRouter 에 연결하지 못했어요 ({type(e).__name__}). 인터넷 연결을 확인해 주세요.")
     if status != 200 or "error" in data:

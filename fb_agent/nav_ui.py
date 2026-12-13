@@ -9,8 +9,8 @@ import routing
 import views
 from data import DATASET_LABEL
 from viewport import is_mobile
-from menu import (DEFAULT_LEAF, FAV_RAIL, RAILS, Leaf, all_leaves, breadcrumb, get_leaf, has_leaf, icon_of, rail_by_id,
-                  rail_of, search)
+from menu import (DEFAULT_LEAF, FAV_RAIL, RAILS, Leaf, all_leaves, breadcrumb, get_leaf, has_leaf, hub_of, icon_of,
+                  rail_by_id, rail_of, search)
 
 ss = st.session_state
 
@@ -47,6 +47,12 @@ def apply_pending_navigation():
     target = ss.pop("nav_target", None)
     if target and has_leaf(target):
         routing.go(target)
+
+
+def redirect_unit(leaf_id: str):
+    """주소로 탭 화면(/po-auto 등)에 바로 들어오면 묶음 화면의 그 탭으로 옮긴다."""
+    if hub_of(leaf_id):
+        routing.go(leaf_id)
 
 
 def _leaf_button(leaf: Leaf, current_id: str, prefix: str, sub: str = ""):

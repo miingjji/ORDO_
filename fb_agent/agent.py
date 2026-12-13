@@ -1,4 +1,4 @@
-"""F&B Agent 응답 생성 (Streamlit 비의존).
+"""ORDO 에이전트 응답 생성 (Streamlit 비의존).
 
 현재는 앱 데이터(재고 추천, 일정)를 바탕으로 한 규칙 기반 응답입니다.
 LLM을 붙일 때는 answer()만 교체하면 UI는 그대로 쓸 수 있습니다.
@@ -30,7 +30,7 @@ def topic_questions(items: dict) -> dict:
 TOPIC_QUESTIONS = topic_questions(ITEMS)
 STATUS_LABEL = {"URGENT": "긴급", "ORDER_NOW": "지금 발주", "ORDER_SOON": "곧 발주", "OK": "양호", "NO_USAGE": "소비 없음", "NO_DATA": "데이터 없음"}
 
-GREETING = ("안녕하세요, F&B Agent입니다. 재고·발주와 매장 일정에 대해 물어보세요.\n\n"
+GREETING = ("안녕하세요, ORDO 에이전트입니다. 재고·발주와 매장 일정에 대해 물어보세요.\n\n"
             "아래 추천 질문을 눌러 보셔도 좋아요.")
 
 

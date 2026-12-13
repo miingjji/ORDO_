@@ -58,7 +58,7 @@ h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
 .stMainBlockContainer .is-panel {{ background: {SURFACE}; border-color: {LINE} !important; border-radius: 12px; }}
 /* 면 머리: 제목 + 오른쪽 도구, 아래 선으로 본문과 나눈다 */
 [class*="st-key-head-"] {{ padding: 0.8rem 1.15rem 0.75rem !important; border-bottom: 1px solid {LINE}; min-height: 3.4rem; }}
-[class*="st-key-head-"] h4 {{ padding: 0; font-size: 1.05rem; }}
+[class*="st-key-head-"] h4 {{ padding: 0; margin: 0; font-size: 1.05rem; font-weight: 700; color: {HEADING}; line-height: 1.6; }}
 [class*="st-key-head-"] .head-count {{ color: {MUTED}; font-weight: 600; font-size: 0.9rem; margin-left: 0.35rem; }}
 
 /* ---- 지표 칸: 라벨은 작게, 숫자는 크게. 아이콘은 오른쪽 위 회색 선으로만 ---- */
@@ -96,6 +96,16 @@ button[data-baseweb="tab"][aria-selected="true"] {{ color: {HEADING}; }}
 [data-baseweb="tab-highlight"] {{ background-color: {HEADING}; height: 2px; }}
 [data-baseweb="tab-border"] {{ display: none; }}
 [data-baseweb="tab-panel"] {{ padding-top: 1rem; }}
+/* 묶음 화면의 탭 줄 = 화면 안 이동 막대: 흰 띠 + 고른 탭은 파란 칠 (화면 속 작은 탭과 구분) */
+[class*="st-key-hubtab_"] > div > [role="tablist"] {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px; padding: 0.35rem 0.45rem; gap: 0.2rem; }}
+[class*="st-key-hubtab_"] > div > [role="tablist"] [role="tab"] {{ padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; color: {MUTED}; min-height: 0; }}
+[class*="st-key-hubtab_"] > div > [role="tablist"] [role="tab"] p {{ font-size: 0.95rem; }}
+[class*="st-key-hubtab_"] > div > [role="tablist"] [role="tab"][aria-selected="true"] {{ background: {TINT}; color: {ACCENT_DARK}; }}
+[class*="st-key-hubtab_"] > div > [role="tablist"] [role="tab"]:hover {{ background: {PAPER}; }}
+[class*="st-key-hubtab_"] > div > [role="tablist"] > :not([role="tab"]) {{ display: none; }}
+/* 면 밖에 놓인 차트도 흰 카드 위에 (회색 바탕에 그대로 뜨지 않게) */
+.stMainBlockContainer [data-testid="stElementContainer"]:has([data-testid="stVegaLiteChart"]):not([class*="st-key-panel-"] *):not(.is-panel *) {{
+  background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px; padding: 0.9rem 1rem 0.6rem; }}
 
 /* ---- 구매청구 화면의 청구 목록은 스크롤해도 따라온다 ---- */
 [data-testid="stColumn"]:has(.st-key-req-cart) {{ position: sticky; top: 3rem; align-self: flex-start; }}
@@ -177,6 +187,47 @@ table.toc th {{ position: sticky; top: 0; background: #F9FAFB; color: {MUTED}; f
 table.toc td {{ padding: 0.5rem 0.6rem; border-bottom: 1px solid #F2F4F6; color: {HEADING}; }}
 table.toc td.pg {{ width: 7rem; color: {MUTED}; white-space: nowrap; font-variant-numeric: tabular-nums; }}
 table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
+.side-label {{ font-size: 0.8rem; font-weight: 600; color: {MUTED}; padding-top: 0.4rem; border-top: 1px solid {LINE}; margin-top: 0.2rem; }}
+.st-key-panel-topics [data-testid="stRadio"] label {{ padding: 0.35rem 0.5rem; border-radius: 8px; width: 100%; }}
+.st-key-panel-topics [data-testid="stRadio"] label:has(input:checked) {{ background: {TINT}; color: {ACCENT_DARK}; font-weight: 600; }}
+.st-key-panel-topics [data-testid="stRadio"] [role="radiogroup"] {{ gap: 0.1rem; }}
+.st-key-panel-topics button, .st-key-panel-brief button[kind="tertiary"] {{ justify-content: flex-start; min-height: 2.1rem; padding: 0.2rem 0.5rem; color: {INK}; }}
+.st-key-panel-topics button:hover, .st-key-panel-brief button[kind="tertiary"]:hover {{ background: {PAPER}; color: {ACCENT_DARK}; }}
+.st-key-panel-topics button > div, .st-key-panel-brief button[kind="tertiary"] > div {{ justify-content: flex-start; width: 100%; }}
+.st-key-panel-topics button p, .st-key-panel-brief button[kind="tertiary"] p {{ text-align: left; white-space: normal; }}
+.st-key-panel-brief [data-testid="stMetric"] {{ padding-block: 0.15rem; }}
+.alert-row {{ font-size: 0.9rem; line-height: 1.45; padding: 0.45rem 0; border-bottom: 1px solid #F2F4F6; }}
+.alert-row b.hot {{ color: {DANGER}; }} .alert-row b.warn {{ color: {WARN}; }} .alert-row span {{ color: {MUTED}; font-size: 0.82rem; }}
+[data-testid="stSidebarHeader"] img, [data-testid="stSidebarLogo"] {{ height: 2.4rem !important; max-width: 11rem; }}   /* ORDO 로고가 읽히게 */
+/* ---- 월간 근무표: 이름·합계·날짜 고정, 휴무는 회색, 연차·대휴는 파랑 글자, 주말 열은 옅은 회색 ---- */
+.roster-legend {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; font-size: 0.82rem; color: {SUBTLE}; }}
+.roster-legend .k {{ display: inline-flex; align-items: center; justify-content: center; min-width: 2.6rem; height: 1.5rem; padding: 0 0.4rem; border: 1px solid {LINE}; border-radius: 6px; background: {SURFACE}; color: {HEADING}; font-weight: 600; margin-left: 0.5rem; }}
+.roster-legend .k.off {{ background: #F2F4F6; color: #8B95A1; }} .roster-legend .k.leave {{ background: {TINT}; color: {ACCENT_DARK}; }}
+.roster-legend .k.na {{ background: repeating-linear-gradient(135deg, #F9FAFB 0 4px, #EEF0F3 4px 5px); }}
+.roster-legend em {{ font-style: normal; color: {FAINT}; margin-left: auto; }}
+.roster {{ max-height: calc(100dvh - 20rem); min-height: 320px; overflow: auto; background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px; }}
+.roster table {{ border-collapse: separate; border-spacing: 0; font-size: 0.84rem; min-width: 100%; }}
+.roster th, .roster td {{ border-bottom: 1px solid #F2F4F6; border-right: 1px solid #F2F4F6; white-space: nowrap; }}
+.roster thead th {{ position: sticky; top: 0; z-index: 2; background: #F9FAFB; border-bottom: 1px solid {LINE}; font-weight: 600; color: {MUTED}; padding: 0.4rem 0.2rem; }}
+.roster th.d {{ min-width: 3.4rem; text-align: center; line-height: 1.15; }}
+.roster th.d b {{ display: block; font-size: 0.95rem; color: {HEADING}; }} .roster th.d span {{ font-size: 0.72rem; font-weight: 500; }}
+.roster th.d.we span {{ color: {ACCENT_DARK}; }}
+.roster th.now {{ background: {TINT}; box-shadow: inset 0 -2px 0 {ACCENT}; }} .roster th.now b {{ color: {ACCENT_DARK}; }}
+.roster .nm {{ position: sticky; left: 0; z-index: 1; background: {SURFACE}; text-align: left; padding: 0.35rem 0.8rem; min-width: 7.5rem; border-right: 1px solid {LINE}; }}
+.roster thead .nm, .roster thead .tot {{ z-index: 3; background: #F9FAFB; }}
+.roster .nm b {{ display: block; color: {HEADING}; font-weight: 600; }} .roster .nm span {{ font-size: 0.74rem; color: {FAINT}; }}
+.roster .tot {{ position: sticky; right: 0; z-index: 1; background: {SURFACE}; text-align: right; padding: 0.35rem 0.8rem; border-left: 1px solid {LINE}; min-width: 4.5rem; }}
+.roster .tot b {{ display: block; color: {HEADING}; }} .roster .tot span {{ font-size: 0.74rem; color: {FAINT}; }}
+.roster td.c {{ text-align: center; padding: 0 0.25rem; height: 2.6rem; color: {HEADING}; font-weight: 500; font-variant-numeric: tabular-nums; }}
+.roster td.c.we {{ background: #FAFBFC; }}
+.roster td.c.now {{ background: #F4F8FF; }}
+.roster td.c.off {{ color: #B0B8C1; font-weight: 400; }}
+.roster td.c.leave {{ color: {ACCENT_DARK}; font-weight: 600; background: {TINT}; }}
+.roster td.c.na {{ background: repeating-linear-gradient(135deg, #F9FAFB 0 4px, #EEF0F3 4px 5px); }}
+.roster tbody tr:not(.sec):hover td {{ background-color: #F7F9FC; }}
+.roster tr.sec td {{ background: #F9FAFB; color: {MUTED}; font-weight: 700; font-size: 0.8rem; height: auto; padding-block: 0.35rem; border-top: 1px solid {LINE}; }}
+.roster tfoot td {{ position: sticky; bottom: 0; z-index: 1; background: #F9FAFB; border-top: 1px solid {LINE}; font-weight: 700; color: {HEADING}; padding-block: 0.45rem; }}
+.roster tfoot .nm, .roster tfoot .tot {{ z-index: 3; background: #F9FAFB; color: {MUTED}; font-size: 0.8rem; }}
 /* (Streamlit 은 높이 칸의 바깥 래퍼에 flex: 0 0 <높이>px 를 박아 두므로 래퍼 쪽을 바꿔야 한다) */
 
 /* style 만 담은 st.html 이 빈 줄을 만들지 않게 */
@@ -186,38 +237,90 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 
 
 LOGIN_CSS = f"""
-/* ---- 로그인 화면: 왼쪽 진한 먹색 면 + 오른쪽 흰 면 폼. 이 화면에서만 주입한다 ---- */
+/* ---- 로그인 전 첫 화면: 소개 홈페이지. 이 화면에서만 주입한다 ---- */
 [data-testid="stHeader"] {{ display: none; }}
+html {{ scroll-behavior: smooth; }}
 .stApp {{ background: {SURFACE}; }}
 .stMainBlockContainer {{ padding: 0 !important; max-width: none !important; }}
 .stMainBlockContainer > [data-testid="stVerticalBlock"] {{ gap: 0; }}
-.st-key-login-root [data-testid="stHorizontalBlock"] {{ gap: 0; align-items: stretch; }}
+.lp-wrap {{ max-width: 1180px; margin: 0 auto; padding: 0 2rem; }}
 
-.st-key-login-brand {{ min-height: 100vh; padding: 3.5rem clamp(2rem, 5vw, 4.5rem) clamp(3rem, 9vh, 5.5rem); justify-content: space-between; gap: 2rem; background-color: {HEADING}; }}
-.st-key-login-brand [data-testid="stImage"] img {{ display: block; }}
-.login-pitch {{ max-width: 30rem; }}
-.login-pitch h2 {{ margin: 0 0 0.9rem; color: #FFFFFF; font-size: clamp(1.7rem, 2.6vw, 2.3rem); font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; text-wrap: balance; }}
-.login-pitch p {{ margin: 0; color: #B0B8C1; font-size: 1rem; line-height: 1.65; }}
+.lp-nav {{ background: {SURFACE}; border-bottom: 1px solid {LINE}; }}
+.lp-nav .lp-wrap {{ display: flex; align-items: center; gap: 2.5rem; height: 4.25rem; }}
+.lp-brand img {{ height: 2.6rem; display: block; }}
+.lp-links {{ display: flex; gap: 1.75rem; margin-right: auto; }}
+.lp-links a, .lp-foot a {{ color: {INK}; text-decoration: none; font-size: 0.95rem; font-weight: 600; }}
+.lp-links a:hover {{ color: {ACCENT_DARK}; }}
+.lp-cta {{ background: {HEADING}; color: #FFFFFF !important; text-decoration: none; font-weight: 700; font-size: 0.92rem; padding: 0.55rem 1.15rem; border-radius: 8px; }}
+.lp-cta:hover {{ background: #333D4B; }}
 
-.st-key-login-form {{ width: 100%; min-height: 100vh; justify-content: center; align-items: center; padding: 3rem clamp(1.5rem, 4vw, 3rem); }}
-.st-key-login-box {{ width: min(100%, 22.5rem); margin-inline: auto; gap: 0.6rem; }}
-.st-key-login-box h1 {{ font-size: 1.75rem; padding: 0 0 0.35rem; }}
-.st-key-login-box [data-testid="InputInstructions"] {{ display: none; }}      /* 'Press Enter to submit form' 안내가 입력칸 안쪽을 가린다 */
-.st-key-login-box [data-testid="stCaptionContainer"] {{ margin-bottom: 0.75rem; }}
+.st-key-lp-hero {{ max-width: 1180px; margin: 0 auto; padding: clamp(3rem, 9vh, 6rem) 2rem clamp(3rem, 8vh, 5rem); box-sizing: border-box; }}
+.lp-eyebrow {{ margin: 0 0 1.1rem; color: {ACCENT_DARK}; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; }}
+.lp-hero-copy h1 {{ margin: 0 0 1.25rem; padding: 0; color: {HEADING}; font-size: clamp(2.3rem, 4.2vw, 3.5rem); font-weight: 800; line-height: 1.22; letter-spacing: -0.03em; }}
+.lp-lead {{ margin: 0 0 2rem; color: {SUBTLE}; font-size: 1.08rem; line-height: 1.75; max-width: 34rem; }}
+.lp-who {{ display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; max-width: 36rem; }}
+.lp-who article {{ background: #F7F8FA; border: 1px solid {LINE}; border-radius: 14px; padding: 1.15rem 1.2rem 1.1rem; }}
+.lp-who header {{ display: flex; align-items: center; gap: 0.75rem; padding-bottom: 0.85rem; margin-bottom: 0.8rem; border-bottom: 1px solid {LINE}; }}
+.lp-who i {{ display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; flex: none; border-radius: 10px; background: {HEADING}; color: #FFFFFF; }}
+.lp-who article:nth-child(2) i {{ background: {ACCENT}; }}
+.lp-who b {{ display: block; color: {HEADING}; font-size: 1.08rem; font-weight: 700; }}
+.lp-who span {{ color: {MUTED}; font-size: 0.84rem; }}
+.lp-who ul {{ list-style: none; margin: 0; padding: 0; display: grid; gap: 0.45rem; }}
+.lp-who li {{ position: relative; padding-left: 1.1rem; color: {INK}; font-size: 0.92rem; line-height: 1.45; }}
+.lp-who li::before {{ content: ""; position: absolute; left: 0.1rem; top: 0.55em; width: 0.4rem; height: 0.4rem; border-radius: 2px; background: {ACCENT}; }}
+
+.st-key-login-box {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 16px; padding: 2rem 2rem 1.75rem; box-shadow: 0 12px 32px rgba(25,31,40,0.07); gap: 0.6rem; max-width: 26rem; margin-left: auto; }}
+.login-head span {{ display: block; color: {ACCENT_DARK}; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.3rem; }}
+.login-head h1 {{ margin: 0 0 0.4rem; padding: 0; font-size: 1.7rem; font-weight: 700; color: {HEADING}; letter-spacing: -0.02em; }}
+.st-key-login-box [data-testid="InputInstructions"] {{ display: none; }}
 .st-key-login-box [data-testid="stForm"] {{ border: 0; padding: 0; background: transparent; }}
-.st-key-login-box [data-testid="stForm"] [data-testid="stVerticalBlock"] {{ gap: 1rem; }}
+.st-key-login-box [data-testid="stForm"] [data-testid="stVerticalBlock"] {{ gap: 0.9rem; }}
 .st-key-login-box [data-testid="stWidgetLabel"] p {{ font-size: 0.87rem; font-weight: 600; color: {INK}; }}
-.st-key-login-box [data-testid="stTextInputRootElement"] {{ min-height: 3rem; }}
+.st-key-login-box [data-testid="stTextInputRootElement"] {{ min-height: 2.9rem; }}
 .st-key-login-box [data-baseweb="input"] {{ background: {PAPER}; border: 0; }}
 .st-key-login-box [data-testid="stTextInputRootElement"]:focus-within {{ box-shadow: 0 0 0 2px {ACCENT}; }}
-.st-key-login-box [data-testid="stFormSubmitButton"] button {{ min-height: 3rem; margin-top: 0.5rem; }}
+.st-key-login-box [data-testid="stFormSubmitButton"] button {{ min-height: 3rem; margin-top: 0.4rem; }}
 .st-key-login-box [data-testid="stFormSubmitButton"] button p {{ font-size: 1rem; font-weight: 650; }}
+.st-key-login-box [data-testid="stTabs"] [role="tablist"] {{ background: {PAPER}; border-radius: 10px; padding: 0.25rem; gap: 0.25rem; border: 0; }}
+.st-key-login-box [data-testid="stTabs"] [role="tab"] {{ flex: 1; justify-content: center; border-radius: 8px; padding: 0.5rem; font-weight: 600; color: {MUTED}; }}
+.st-key-login-box [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ background: {SURFACE}; color: {HEADING}; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }}
+.st-key-login-box [data-testid="stTabs"] [role="tablist"] > :not([role="tab"]) {{ display: none; }}
 
-@media (max-width: 640px) {{        /* 좁은 화면: 먹색 면은 로고만 남은 얇은 띠로 접는다 */
-  .st-key-login-brand {{ min-height: 0; padding: 1.25rem 1.5rem; }}
-  .st-key-login-brand .login-pitch {{ display: none; }}
-  .st-key-login-form {{ min-height: 0; padding: 2rem 1.5rem 3rem; align-items: stretch; }}
-  .st-key-login-box {{ width: 100%; }}
+.lp-sec {{ padding: clamp(3.5rem, 9vh, 5.5rem) 0; border-top: 1px solid {LINE}; scroll-margin-top: 4.25rem; }}
+.lp-sec.alt {{ background: #F7F8FA; }}
+.lp-kicker {{ margin: 0 0 0.6rem; color: {ACCENT_DARK}; font-size: 0.85rem; font-weight: 700; }}
+.lp-sec h2 {{ margin: 0 0 2.25rem; padding: 0; color: {HEADING}; font-size: clamp(1.6rem, 2.6vw, 2.15rem); font-weight: 800; letter-spacing: -0.02em; }}
+.lp-grid3 {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }}
+.lp-grid3 article {{ border-top: 2px solid {HEADING}; padding-top: 1.25rem; }}
+.lp-grid3 .n {{ color: {FAINT}; font-weight: 700; font-size: 0.85rem; font-variant-numeric: tabular-nums; }}
+.lp-grid3 h3 {{ margin: 0.5rem 0 0.6rem; padding: 0; color: {HEADING}; font-size: 1.25rem; font-weight: 700; }}
+.lp-grid3 p {{ margin: 0; color: {SUBTLE}; line-height: 1.7; font-size: 0.97rem; }}
+.lp-mods {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }}
+.lp-mods article {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 14px; padding: 1.5rem 1.5rem 1.25rem; }}
+.lp-mods header {{ border-bottom: 1px solid {LINE}; padding-bottom: 1rem; margin-bottom: 1rem; }}
+.lp-mods header b {{ display: block; color: {HEADING}; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.01em; }}
+.lp-mods header span {{ color: {MUTED}; font-size: 0.85rem; }}
+.lp-mods dl {{ margin: 0; padding: 0; display: grid; grid-template-columns: 2.6rem 1fr; row-gap: 0.75rem; }}
+.lp-mods dt {{ margin: 0; padding-left: 0; color: {ACCENT_DARK}; font-weight: 700; font-size: 0.85rem; padding-top: 0.1rem; }}
+.lp-mods dd {{ margin: 0; color: {INK}; font-size: 0.93rem; line-height: 1.65; }}
+.lp-facts {{ display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid {LINE}; border-radius: 14px; overflow: hidden; }}
+.lp-facts div {{ padding: 1.5rem 1.5rem 1.35rem; border-right: 1px solid {LINE}; }}
+.lp-facts div:last-child {{ border-right: 0; }}
+.lp-facts b {{ display: block; color: {HEADING}; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }}
+.lp-facts span {{ display: block; color: {HEADING}; font-weight: 700; margin: 0.2rem 0 0.35rem; }}
+.lp-facts em {{ font-style: normal; color: {MUTED}; font-size: 0.87rem; line-height: 1.5; }}
+.lp-foot {{ border-top: 1px solid {LINE}; padding: 1.75rem 0 2.25rem; }}
+.lp-foot .lp-wrap {{ display: flex; align-items: center; gap: 1.5rem; }}
+.lp-foot img {{ height: 2rem; }} .lp-foot span {{ color: {MUTED}; font-size: 0.85rem; margin-right: auto; }}
+
+@media (max-width: 900px) {{
+  .lp-links {{ display: none; }} .lp-nav .lp-wrap {{ justify-content: space-between; }}
+  .st-key-lp-hero {{ padding: 2.25rem 1.25rem; }} .lp-wrap {{ padding: 0 1.25rem; }}
+  .st-key-login-box {{ max-width: none; margin: 0; padding: 1.5rem 1.25rem; }}
+  .st-key-lp-hero [data-testid="stHorizontalBlock"] {{ gap: 1.5rem; }} .lp-who {{ grid-template-columns: 1fr; }}
+  .lp-grid3, .lp-mods {{ grid-template-columns: 1fr; }} .lp-facts {{ grid-template-columns: 1fr 1fr; }}
+  .lp-facts div:nth-child(2n) {{ border-right: 0; }} .lp-facts div {{ border-bottom: 1px solid {LINE}; }}
+  .lp-foot .lp-wrap {{ flex-wrap: wrap; }}
 }}
 """
 

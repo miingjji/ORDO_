@@ -118,7 +118,7 @@ def get_recs():
 
 
 DOCK_MIN_VIEWPORT = 1760        # 자동 모드에서 에이전트를 옆에 고정하는 최소 창 폭
-DOCK_RATIO = (3, 1.25)          # (본문, 에이전트) 열 비율
+DOCK_RATIO = (2.6, 1.25)          # (본문, 에이전트) 열 비율
 DOCK_GAP = 16
 
 

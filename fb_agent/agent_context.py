@@ -1,4 +1,4 @@
-"""F&B Agent 에 넘기는 현재 매장 컨텍스트."""
+"""ORDO 에이전트에 넘기는 현재 매장 컨텍스트."""
 from datetime import timedelta
 
 import streamlit as st

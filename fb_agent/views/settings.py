@@ -92,7 +92,7 @@ def suppliers(leaf: Leaf):
 def agent(leaf: Leaf):
     with st.container(border=True):
         labels = {"auto": "자동 (창이 넓으면 고정, 좁으면 서랍)", "dock": "항상 우측에 고정", "drawer": "항상 서랍으로 열기"}
-        ss.cfg_agent_mode = st.radio("F&B Agent 패널 방식", list(labels), index=list(labels).index(ss.cfg_agent_mode),
+        ss.cfg_agent_mode = st.radio("에이전트 패널 방식", list(labels), index=list(labels).index(ss.cfg_agent_mode),
                                      format_func=labels.get,
                                      help="고정하면 달력 칸이 좁아져요. 서랍은 버튼을 눌렀을 때만 우측에서 열립니다.")
 

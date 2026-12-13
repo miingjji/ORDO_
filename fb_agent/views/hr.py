@@ -1,8 +1,13 @@
 """인력 및 스케줄 관리: 월간 근무 스케줄표 · 일자별 적정 인력 판단 · 매출 대비 인건비율. 근태·교대·시간대별 인력은 원본 데이터가 없어 안내만 보여 준다.
 스케줄은 실제 스케줄 엑셀(2024-01~)을 `python -m labor` 로 정제한 값이다. 직원은 연봉이라 근무시간만, PT·PT리더는 시급×시간(+주휴)으로 비용을 낸다."""
+import re
+from html import escape
+
 import streamlit as st
 
 import labor_data
+from labor import START
+from labor_data import DOW
 import sales_data
 import staffing_agent as sa
 import accounts
@@ -34,22 +39,75 @@ def _month_picker(key: str, upto: str | None = None) -> str:
         return st.selectbox("월", ms, index=default, key=key)
 
 
+SHIFT_RX = re.compile(r"^([A-K])(S?)(\d{2}(?:\.\d)?)?(\+?)$")
+OFF_LABEL = {"휴무": "휴", "대휴": "대휴", "연차": "연차", "반차": "반차", "무급": "무급", "경조": "경조", "교육": "교육", "훈련": "훈련"}
+
+
+def shift_time(code: str) -> str:
+    """근무 코드 → '10:00–20:30'. 알파벳 = 출근(A=9시 …), S = 30분 늦게, 숫자 = 퇴근(없으면 20.5). 못 읽으면 ''."""
+    m = SHIFT_RX.match(code.strip().upper())
+    if not m:
+        return ""
+    start = START[m.group(1)] + (0.5 if m.group(2) else 0)
+    end = float(m.group(3) or 20.5)
+    hm = lambda h: f"{int(h)}:{'30' if h % 1 else '00'}"
+    return f"{hm(start)}–{hm(end)}"
+
+
+def roster_html(days, rows, today) -> str:
+    """월간 근무표 HTML. 왼쪽(이름)·오른쪽(합계)·위(날짜)는 고정, 직원/PT 구역, 맨 아래 날짜별 근무 인원."""
+    head = "".join(f'<th class="d{" we" if d.weekday() >= 5 else ""}{" now" if d.date() == today else ""}">'
+                   f'<b>{d.day}</b><span>{DOW[d.weekday()]}</span></th>' for d in days)
+    body, count = [], {d: 0 for d in days}
+    for group in ("직원", "PT"):
+        part = [r for r in rows if r["구분"] == group]
+        if not part:
+            continue
+        body.append(f'<tr class="sec"><td class="nm">{group} {len(part)}명</td><td colspan="{len(days)}"></td><td class="tot"></td></tr>')
+        for r in part:
+            cells = []
+            for d in days:
+                code, kind, hours = r["cells"].get(d, ("", "", 0.0))
+                cls = ["c"] + (["we"] if d.weekday() >= 5 else []) + (["now"] if d.date() == today else [])
+                if not code:
+                    cls.append("na"); txt, tip = "", "입사 전·퇴사 후"
+                elif kind == "근무":
+                    count[d] += 1
+                    txt, tip = escape(code), f"{shift_time(code)} · {hours:g}시간"
+                elif kind == "휴무":
+                    cls.append("off"); txt, tip = "휴", "휴무"
+                else:
+                    cls.append("leave"); txt, tip = OFF_LABEL.get(kind, escape(kind)), kind
+                cells.append(f'<td class="{" ".join(cls)}" title="{r["이름"]} {d:%m/%d} · {tip}">{txt}</td>')
+            body.append(f'<tr><td class="nm"><b>{escape(r["이름"])}</b><span>{escape(str(r["직급"]))} · {escape(r["부서"])}</span></td>'
+                        + "".join(cells) + f'<td class="tot"><b>{r["근무시간"]:,.0f}h</b><span>{r["근무일수"]}일</span></td></tr>')
+    foot = "".join(f'<td class="c{" we" if d.weekday() >= 5 else ""}{" now" if d.date() == today else ""}">{count[d]}</td>' for d in days)
+    return (f'<div class="roster"><table><thead><tr><th class="nm">이름</th>{head}<th class="tot">합계</th></tr></thead>'
+            f'<tbody>{"".join(body)}</tbody><tfoot><tr><td class="nm">근무 인원</td>{foot}<td class="tot"></td></tr></tfoot></table></div>')
+
+
 @register("hr.schedule")
 def schedule(leaf: Leaf):
     if not labor_data.available():
         return no_data(NO_FILES)
     ms = labor_data.months()
     st.caption(":material/database: " + NOTE.format(a=ms[0], b=ms[-1]))
-    ym = _month_picker("hr_sch_month")
-    dept = st.pills("부서", labor_data.DEPTS, default="전체", key="hr_sch_dept") or "전체"
+    with st.container(key="filterbar", horizontal=True, vertical_alignment="bottom"):    # 월·부서를 한 줄로 (표가 위로 올라오게)
+        ym = st.selectbox("월", ms, index=len(ms) - 1, key="hr_sch_month", width=170)
+        dept = st.segmented_control("부서", labor_data.DEPTS, default="전체", key="hr_sch_dept") or "전체"
     grid = labor_data.schedule_grid(ym, dept)
     if grid.empty:
         return no_data("이 달·부서에 스케줄이 없어요.")
     kpis([("근무 인원", f"{len(grid)}명", f"{ym} · {dept}"), ("총 근무시간", f"{grid['근무시간(시간)'].sum():,.1f}시간", None)])
     sched_tab, cand_tab = st.tabs([":material/calendar_month: 스케줄표", ":material/person_search: 입퇴사 후보"])
     with sched_tab:
-        st.caption("직급 순(점장 > SM·KM > AM > TR > PT리더 > 사원 > PT). 칸의 값은 시트의 근무 코드 그대로이고 '/'는 휴무, 빈칸은 입사 전·퇴사 후예요.")
-        st.dataframe(grid, hide_index=True, width="stretch", alt=f"{ym} 월간 근무 스케줄표", column_config=num_cols("근무시간(시간)"))
+        days, rows = labor_data.schedule_roster(ym, dept)
+        st.html('<div class="roster-legend"><span class="k">B20.5</span> 근무 코드 (B = 10시 출근 · 20.5 = 20:30 퇴근 · S = 30분 늦게 · + = 주말 휴게 1시간)'
+                '<span class="k off">휴</span> 휴무 <span class="k leave">연차</span> 연차·대휴 <span class="k na"></span> 입사 전·퇴사 후'
+                '<em>칸에 마우스를 올리면 출퇴근 시각과 근무시간이 보여요.</em></div>')
+        st.html(roster_html(days, rows, get_today()))
+        with st.expander("표로 보기 · 내려받기"):
+            st.dataframe(grid, hide_index=True, width="stretch", alt=f"{ym} 월간 근무 스케줄표", column_config=num_cols("근무시간(시간)"))
     with cand_tab:
         r = labor_data.roster(ym)
         st.caption("스케줄의 첫 기록·마지막 근무일로 추정한 후보예요. 다음 달에 다시 나오면 퇴사가 아니라 휴가로 보고, 최종 확정은 직접 해 주세요.")
@@ -116,7 +174,7 @@ def _staffing_chart(p, ym: str):
                         legend=alt.Legend(orient="top", title=None)),
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "요일:N", alt.Tooltip("스케줄시간:Q", format=",.1f", title="스케줄(시간)"),
                  alt.Tooltip("인원:Q", title="인원(명)"), alt.Tooltip("필요_중앙:Q", format=",.0f", title="필요(시간)"), "판단:N"])
-    st.altair_chart((band + mid + bars).properties(height=320, title=alt.TitleParams(f"{ym} 홀 근무시간 — 막대: 스케줄 · 띠: 필요 범위 · 점선: 필요 중앙",
+    st.altair_chart((band + mid + bars).properties(height=320, background="#FFFFFF", title=alt.TitleParams(f"{ym} 홀 근무시간 — 막대: 스케줄 · 띠: 필요 범위 · 점선: 필요 중앙",
                                                                                      anchor="start", fontSize=13, fontWeight=600, color="#333D4B")),
                     width="stretch", alt=f"{ym} 일자별 홀 스케줄 근무시간과 필요 범위")
 

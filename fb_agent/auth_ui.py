@@ -78,24 +78,22 @@ def _demo_login(user_id: str):
 
 
 def render_login():
-    """처음 접속했을 때 보이는 로그인 화면. 로그인하면 사용자 상태가 채워져 다음 실행부터 앱 본문이 나온다."""
+    """처음 접속했을 때 보이는 화면: ORDO 소개 홈페이지 + 로그인 상자. 로그인하면 사용자 상태가 채워져 다음 실행부터 앱 본문이 나온다."""
+    import landing
     style.inject_login()
-    with st.container(key="login-root"):
-        brand, form = st.columns([1.2, 1], gap=None)
-        with brand.container(key="login-brand"):
-            st.image(str(ASSETS / "logo.svg"), width=200)
-            st.html('<div class="login-pitch"><h2>입고·발주·매출을 한 곳에서,<br>판단은 사람이 합니다.</h2>'
-                    '<p>재고와 매출 흐름으로 오늘 할 일을 먼저 보여 드립니다.</p></div>')
-        with form.container(key="login-form"), st.container(key="login-box"):
-            st.title("로그인", width="content")
-            if _auth_configured():
-                st.button("로그인", icon=":material/login:", type="primary", width="stretch", on_click=st.login)
-                return
-            admin_tab, staff_tab = st.tabs(["관리자", "직원"])
-            with admin_tab:
-                _admin_form()
-            with staff_tab:
-                _staff_form()
+    landing.render(_login_box)
+
+
+def _login_box():
+    st.html('<div class="login-head"><span>ORDO 시작하기</span><h1>로그인</h1></div>')
+    if _auth_configured():
+        st.button("로그인", icon=":material/login:", type="primary", width="stretch", on_click=st.login)
+        return
+    admin_tab, staff_tab = st.tabs(["관리자", "직원"])
+    with admin_tab:
+        _admin_form()
+    with staff_tab:
+        _staff_form()
 
 
 def _admin_form():

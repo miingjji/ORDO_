@@ -128,6 +128,7 @@ RAILS = (
                  ("hr-staffing", "일자별 적정 인력 판단", "hr.staffing"),
                  ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio")),
             _mid("교육",
+                 ("hr-guide", "신입 교육 진도", "hr.guide"),
                  ("hr-training", "1:1 교육자료 만들기", "hr.training")),
         )),
     )),

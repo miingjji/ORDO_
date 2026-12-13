@@ -4,9 +4,23 @@
 """
 from __future__ import annotations
 
+import os
+
 import labor_data
 
 STAFF_RANKS = ("PT", "PT리더", "사원")
+
+
+def demo_staff() -> str:
+    """시연용 직원 이름 (환경변수 또는 secrets 의 DEMO_STAFF). 실제 직원 이름 대신 시연자 본인 이름으로 로그인할 때 쓴다."""
+    name = os.environ.get("DEMO_STAFF", "")
+    if not name:
+        try:
+            import streamlit as st
+            name = str(st.secrets.get("DEMO_STAFF", ""))
+        except Exception:      # secrets 파일 없음
+            name = ""
+    return name.strip()
 
 
 def staff_roster() -> list[dict]:
@@ -16,7 +30,11 @@ def staff_roster() -> list[dict]:
     p = labor_data._t("인원월별")
     p = p[p["월"] == p["월"].max()]
     p = p[p["직급"].isin(STAFF_RANKS) | p["구분"].isin(["PT", "PT리더"])]
-    return [{"name": r["이름"], "rank": r["직급"], "dept": r["주부서"]} for _, r in p.sort_values("이름").iterrows()]
+    out = [{"name": r["이름"], "rank": r["직급"], "dept": r["주부서"]} for _, r in p.sort_values("이름").iterrows()]
+    demo = demo_staff()
+    if demo and all(s["name"] != demo for s in out):
+        out.append({"name": demo, "rank": "PT", "dept": "FOH"})
+    return out
 
 
 def find_staff(name: str) -> dict | None:

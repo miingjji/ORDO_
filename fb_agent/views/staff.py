@@ -1,4 +1,4 @@
-"""직원 휴대폰 화면: 휴무·연차·대휴·단축 신청과 내 신청 상태. 매출·인건비·다른 직원 정보는 보여 주지 않는다."""
+"""직원 휴대폰 화면: 휴무·연차·대휴·단축 신청과 내 신청 상태, 신입 교육(Guide). 매출·인건비·다른 직원 정보는 보여 주지 않는다."""
 from datetime import timedelta
 
 import streamlit as st
@@ -6,6 +6,7 @@ import streamlit as st
 import staffing_agent as sa
 import store_db
 from state import get_today
+from views import guide as guide_view
 
 STATUS_BADGE = {store_db.PENDING: ":orange-badge[대기]", store_db.APPROVED: ":green-badge[승인]",
                 store_db.REJECTED: ":red-badge[반려]", store_db.CANCELED: ":gray-badge[취소]"}
@@ -27,7 +28,7 @@ def render(user: dict, on_logout):
     with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center"):
         st.markdown(f"### ORDO · {name}님")
         st.button("로그아웃", icon=":material/logout:", on_click=on_logout, type="tertiary")
-    new_tab, mine_tab = st.tabs([":material/edit_calendar: 신청하기", ":material/list_alt: 내 신청"])
+    new_tab, mine_tab, guide_tab = st.tabs([":material/edit_calendar: 신청하기", ":material/list_alt: 내 신청", ":material/school: 교육"])
     today = get_today()
     with new_tab:
         day = st.date_input("날짜", value=today + timedelta(days=1), min_value=today - timedelta(days=AHEAD_DAYS),
@@ -43,6 +44,8 @@ def render(user: dict, on_logout):
                 st.warning("그 날짜에는 이미 대기 중이거나 승인된 신청이 있어요.")
     with mine_tab:
         _my_requests(name)
+    with guide_tab:
+        guide_view.staff_tab(name)
 
 
 @st.fragment(run_every=5)

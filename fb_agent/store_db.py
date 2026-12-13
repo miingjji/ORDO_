@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import secrets
 import sqlite3
@@ -24,6 +25,10 @@ CREATE TABLE IF NOT EXISTS requests (
     status TEXT NOT NULL DEFAULT '대기', created_at TEXT NOT NULL,
     decided_at TEXT, decided_by TEXT, agent_action TEXT, substitute TEXT NOT NULL DEFAULT '', delta_hours REAL NOT NULL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_request ON requests(name, day) WHERE status IN ('대기', '승인');
+CREATE TABLE IF NOT EXISTS guide_progress (name TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS guide_answers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, at TEXT NOT NULL,
+    qid TEXT NOT NULL, mode TEXT NOT NULL, correct INTEGER NOT NULL);
 """
 
 
@@ -134,3 +139,32 @@ def unavailable(day: date) -> set[str]:
             if r["status"] == APPROVED and r["substitute"]:
                 out.add(r["substitute"])
     return out
+
+
+# ---------------- 교육(Guide) 진도 ----------------
+def save_guide(name: str, state: dict) -> None:
+    _execute("INSERT OR REPLACE INTO guide_progress(name, state, updated_at) VALUES (?, ?, ?)",
+             (name, json.dumps(state, ensure_ascii=False), _now()))
+
+
+def load_guide(name: str) -> dict | None:
+    row = _query("SELECT state FROM guide_progress WHERE name = ?", (name,))
+    return json.loads(row[0]["state"]) if row else None
+
+
+def guide_all() -> dict[str, tuple[dict, str]]:
+    """직원 이름 → (학습 상태, 마지막 학습 시각)."""
+    return {r["name"]: (json.loads(r["state"]), r["updated_at"]) for r in _query("SELECT * FROM guide_progress")}
+
+
+def log_answer(name: str, qid: str, mode: str, correct: bool) -> None:
+    _execute("INSERT INTO guide_answers(name, at, qid, mode, correct) VALUES (?, ?, ?, ?, ?)", (name, _now(), qid, mode, int(correct)))
+
+
+def answer_stats() -> list[dict]:
+    """문항별 학습 중 첫 응답 정답률 (관리자: 자주 틀리는 문항)."""
+    return _query("SELECT qid, COUNT(*) AS n, AVG(correct) AS rate FROM guide_answers WHERE mode = 'learn' GROUP BY qid ORDER BY rate ASC, n DESC")
+
+
+def reset_guide(name: str) -> None:
+    _execute("DELETE FROM guide_progress WHERE name = ?", (name,))

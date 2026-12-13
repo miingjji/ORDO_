@@ -1,4 +1,4 @@
-"""F&B Agent 채팅 UI. 우측 고정 패널(dock)과 우측 서랍(drawer)이 같은 본문을 공유."""
+"""ORDO 에이전트 채팅 UI. 우측 고정 패널(dock)과 우측 서랍(drawer)이 같은 본문을 공유."""
 import time
 
 import streamlit as st
@@ -49,9 +49,10 @@ def render_chat(ctx: AgentContext, *, height: int, title: bool, quick: list[str]
             with st.chat_message("assistant", avatar=AVATAR):
                 st.write_stream(_stream(reply))
             ss.messages.append({"role": "assistant", "content": reply})
-    if not ss.messages:
+    suggestions = QUICK_QUESTIONS if quick is None else quick      # [] 이면 추천 질문 줄을 숨긴다 (작업공간은 왼쪽에 따로 있음)
+    if not ss.messages and suggestions:
         with suggest:
-            st.pills("추천 질문", quick or QUICK_QUESTIONS, key="agent_quick", on_change=_queue_quick,
+            st.pills("추천 질문", suggestions, key="agent_quick", on_change=_queue_quick,
                      label_visibility="collapsed")
 
 

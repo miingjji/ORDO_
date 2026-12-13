@@ -26,4 +26,4 @@ def render(leaf: Leaf):
 
 
 # 모듈을 불러오면 @register 로 렌더러가 등록된다.
-from . import ai, guide, home, hr, purchase, sales, settings, start, training  # noqa: E402,F401
+from . import ai, finance, guide, home, hr, hub, purchase, sales, settings, start, training  # noqa: E402,F401

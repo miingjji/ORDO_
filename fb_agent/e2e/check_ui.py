@@ -132,7 +132,7 @@ def main():
 
             # 1) 넓은 화면: 레일 6개 + 서브 패널 + 본문 + 우측 고정 에이전트
             pg, errs = open_app(br, url, 1920, 1080, wait="text=달력 대시보드")
-            check(pg.get_by_role("heading", name="F&B Agent").count() == 1, "1920px: 에이전트가 우측에 고정됨")
+            check(pg.get_by_role("heading", name="에이전트에게 묻기").count() == 1, "1920px: 에이전트가 우측에 고정됨")
             icons = [r.icon.strip(":").split("/")[1] for r in RAILS]
             check(all(rail_button(pg, i).count() for i in icons), f"좌측 아이콘 {len(icons)}개 표시 ({', '.join(icons)})")
             check(pg.get_by_placeholder("메뉴 검색").count() == 1, "서브 패널 상단에 메뉴 검색창")
@@ -204,7 +204,7 @@ def main():
             pg.screenshot(path=out / "08_ai_alerts.png", full_page=True)
             pg.context.close()
             pg, errs = open_app(br, url, 1920, 1080, path="/ai-chat-order")
-            check(pg.get_by_role("heading", name="F&B Agent").count() == 0, "Q&A 화면: 우측 패널은 숨기고 본문이 대화창")
+            check(pg.get_by_role("heading", name="에이전트에게 묻기").count() == 0, "Q&A 화면: 우측 패널은 숨기고 본문이 대화창")
             check(pg.get_by_placeholder("재고, 발주, 일정에 대해 물어보세요").count() == 1, "Q&A 화면: 대화 입력창 1개")
             pg.get_by_text("지금 발주해야 할 품목은?").first.click()
             pg.wait_for_timeout(3500)
@@ -265,14 +265,14 @@ def main():
 
             # 7) 반응형
             pg, errs = open_app(br, url, 1440, 900, wait="text=달력 대시보드")
-            check(pg.get_by_role("heading", name="F&B Agent").count() == 0, "1440px: 에이전트는 서랍 모드")
+            check(pg.get_by_role("heading", name="에이전트에게 묻기").count() == 0, "1440px: 에이전트는 서랍 모드")
             check(len({round(x) for _, x, _ in day_grid_buttons(pg)}) == 7, "1440px: 달력 7열 표시")
             check(len({round(y) for _, _, y in day_grid_buttons(pg)}) == 1, "기본은 이번 주 한 줄만 표시")
             check(all(pg.get_by_text(t).count() >= 1 for t in ("입고 품목", "발주 품목", "매장 이슈")), "하단 3칸: 입고 / 발주 / 매장 이슈 패널")
             pg.get_by_role("button", name="달력 확대하기").click()
             pg.wait_for_timeout(2500)
             check(len({round(y) for _, _, y in day_grid_buttons(pg)}) >= 4, "'달력 확대하기'를 누르면 한 달 전체가 보임")
-            pg.get_by_role("button", name="F&B Agent").first.click()
+            pg.get_by_role("button", name="에이전트").first.click()
             pg.wait_for_timeout(1500)
             pg.get_by_text("지금 발주해야 할 품목은?").first.click()
             pg.wait_for_timeout(3500)

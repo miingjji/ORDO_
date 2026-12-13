@@ -126,4 +126,4 @@ def axis_chart(kind: str, data, *, x: str | None = None, y=None, x_label: str | 
         mark, enc = base.mark_area(opacity=0.85), dict(x=enc_x, y=enc_y, color=color, tooltip=tip)
     else:
         mark, enc = base.mark_line(point=False, strokeWidth=2), dict(x=enc_x, y=enc_y, color=color, tooltip=tip)
-    st.altair_chart(mark.encode(**enc).properties(height=height), width="stretch", alt=alt_text)
+    st.altair_chart(mark.encode(**enc).properties(height=height, background="#FFFFFF"), width="stretch", alt=alt_text)   # 흰 카드 위에 그린다

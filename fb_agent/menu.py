@@ -43,96 +43,131 @@ def _mid(title, *leaves):
     return Mid(title, tuple(Leaf(*lf) for lf in leaves))
 
 
+# ---- 화면 단위 (기능 하나 = 화면 하나). 메뉴에는 직접 나오지 않고, 아래 묶음 화면(HUB)의 탭으로 들어간다 ----
+# 2026-12-13 개편: POS 관리자 메뉴를 그대로 옮긴 55개 소메뉴를 업무별 묶음 화면으로 합쳤다. 기능·주소(/sales-daily 등)는 그대로다.
+_UNITS = {lf[0]: Leaf(*lf) for lf in (
+    ("ai-report", "매출 및 재고 리포트 요약", "ai.report"),
+    ("ai-alerts", "이상징후 알림", "ai.alerts"),
+    ("ai-chat-order", "발주 추천", "ai.chat", "발주 추천"),
+    ("ai-chat-leadtime", "리드타임 조회", "ai.chat", "리드타임 조회"),
+    ("ai-chat-schedule", "스케줄 조정 문의", "ai.chat", "스케줄 조정 문의"),
+    ("sales-monthly", "월별집계", "sales.monthly"),
+    ("sales-daily", "일자별", "sales.daily"),
+    ("sales-weekday", "요일별", "sales.weekday"),
+    ("sales-hourly", "시간대별", "sales.hourly"),
+    ("sales-realtime", "실시간매출", "sales.realtime"),
+    ("sales-ticket", "객단가 및 회전율", "sales.ticket"),
+    ("sales-cumulative", "누적대비일별매출", "sales.cumulative"),
+    ("sales-compare", "매출비교", "sales.compare"),
+    ("sales-customers", "일자별객수", "sales.customers"),
+    ("menu-status", "판매현황", "menu.status"),
+    ("menu-monthly", "월별집계", "menu.monthly"),
+    ("menu-daily", "일자별", "menu.daily"),
+    ("menu-hourly", "시간대별", "menu.hourly"),
+    ("pay-card", "신용카드", "pay.method", "신용카드"),
+    ("pay-easy", "간편결제", "pay.method", "간편결제"),
+    ("pay-cash", "현금", "pay.method", "현금"),
+    ("pay-etc", "상품권·기타", "pay.method", "상품권·기타"),
+    ("cancel-sales", "매출취소", "cancel.table", "매출취소"),
+    ("cancel-convert", "매출변환", "cancel.table", "매출변환"),
+    ("cancel-order", "주문/메뉴취소", "cancel.table", "주문취소,메뉴취소"),
+    ("settle-receipts", "매출영수증", "settle.receipts"),
+    ("settle-detail", "매출영수증상세", "settle.detail"),
+    ("settle-report", "정산레포트", "settle.report"),
+    ("settle-pnc", "정산레포트(PNC)", "settle.pnc"),
+    ("settle-salmon", "연어입고", "settle.salmon"),
+    ("po-request", "구매청구", "po.request"),
+    ("po-request-detail", "구매청구 상세내역", "po.request_detail"),
+    ("po-leadtime", "발주 리드타임 관리", "po.leadtime"),
+    ("po-auto", "자동 발주 추천", "po.auto"),
+    ("po-engine", "발주 추천 (이력 기반)", "po.engine"),
+    ("recv-by-po", "구매발주서 기준", "recv.by_po"),
+    ("recv-general", "일반입고", "recv.general"),
+    ("recv-detail", "입고 상세내역", "recv.detail"),
+    ("recv-returns", "반품", "recv.returns"),
+    ("io-loss", "손망실 상세내역", "io.loss"),
+    ("io-transfer", "이체 상세내역", "io.transfer"),
+    ("io-transfer-request", "이체요청", "io.transfer_request"),
+    ("stock-flow", "수불현황", "stock.flow"),
+    ("stock-input", "매장별 재고입력", "stock.input"),
+    ("stock-history", "매장별 재고입력 이력", "stock.history"),
+    ("stock-forecast", "안전재고/소진율 예측", "stock.forecast"),
+    ("hr-schedule", "월간 근무 스케줄표", "hr.schedule"),
+    ("hr-punch", "파트타임/정직원 출퇴근 기록", "hr.punch"),
+    ("hr-staffing", "일자별 적정 인력 판단", "hr.staffing"),
+    ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio"),
+    ("hr-guide", "신입 교육 진도", "hr.guide"),
+    ("hr-training", "1:1 교육자료 만들기", "hr.training"),
+)}
+
+
+def _hub(leaf_id, title, *tabs):
+    """묶음 화면: tabs = (탭 이름, 화면 단위 id) …. 탭 이름은 묶음 안에서 겹치지 않게 짧게."""
+    for _label, uid in tabs:
+        assert uid in _UNITS, uid
+    return (leaf_id, title, "hub", "|".join(f"{label}={uid}" for label, uid in tabs))
+
+
+def hub_tabs(leaf: Leaf) -> list[tuple[str, Leaf]]:
+    """묶음 화면의 (탭 이름, 화면 단위) 목록."""
+    return [(label, _UNITS[uid]) for label, uid in (t.split("=") for t in leaf.arg.split("|"))] if leaf.view == "hub" else []
+
+
 RAILS = (
     Rail("home", ":material/home:", "홈", (
         Major("홈", "Home", (
-            _mid("대시보드", ("home", "시작", "home.start"),
-                 ("home-dashboard", "달력 대시보드", "home.dashboard")),
+            _mid("오늘", ("home", "오늘 현황", "home.start"),
+                 ("home-closing", "일일 마감 리포트", "home.closing"),
+                 ("home-dashboard", "운영 달력", "home.dashboard")),
         )),
-        Major("F&B AI 에이전트", "AI Assistant", (
-            _mid("AI 운영 분석",
-                 ("ai-report", "매출 및 재고 리포트 요약", "ai.report"),
-                 ("ai-alerts", "이상징후 알림", "ai.alerts")),
-            _mid("Q&A 대화창",
-                 ("ai-chat-order", "발주 추천", "ai.chat", "발주 추천"),
-                 ("ai-chat-leadtime", "리드타임 조회", "ai.chat", "리드타임 조회"),
-                 ("ai-chat-schedule", "스케줄 조정 문의", "ai.chat", "스케줄 조정 문의")),
+    )),
+    Rail("agent", ":material/forum:", "에이전트", (
+        Major("ORDO 에이전트", "AI Assistant", (
+            _mid("에이전트", ("agent", "에이전트 작업공간", "ai.workspace")),
         )),
     )),
     Rail(FAV_RAIL, ":material/star:", "즐겨찾기"),
-    Rail("sales", ":material/payments:", "매출", (
-        Major("매출분석", "Sales Analysis", (
-            _mid("매출요약",
-                 ("sales-monthly", "월별집계", "sales.monthly"),
-                 ("sales-daily", "일자별", "sales.daily"),
-                 ("sales-weekday", "요일별", "sales.weekday"),
-                 ("sales-hourly", "시간대별", "sales.hourly"),
-                 ("sales-realtime", "실시간매출", "sales.realtime"),
-                 ("sales-ticket", "객단가 및 회전율", "sales.ticket"),
-                 ("sales-cumulative", "누적대비일별매출", "sales.cumulative"),
-                 ("sales-compare", "매출비교", "sales.compare"),
-                 ("sales-customers", "일자별객수", "sales.customers")),
-            _mid("메뉴매출분석",
-                 ("menu-status", "판매현황", "menu.status"),
-                 ("menu-monthly", "월별집계", "menu.monthly"),
-                 ("menu-daily", "일자별", "menu.daily"),
-                 ("menu-hourly", "시간대별", "menu.hourly")),
-            _mid("결제수단분석",
-                 ("pay-card", "신용카드", "pay.method", "신용카드"),
-                 ("pay-easy", "간편결제", "pay.method", "간편결제"),
-                 ("pay-cash", "현금", "pay.method", "현금"),
-                 ("pay-etc", "상품권·기타", "pay.method", "상품권·기타")),
-            _mid("매출취소분석",
-                 ("cancel-sales", "매출취소", "cancel.table", "매출취소"),
-                 ("cancel-convert", "매출변환", "cancel.table", "매출변환"),
-                 ("cancel-order", "주문/메뉴취소", "cancel.table", "주문취소,메뉴취소")),
-            _mid("매출정산",
-                 ("settle-receipts", "매출영수증", "settle.receipts"),
-                 ("settle-detail", "매출영수증상세", "settle.detail"),
-                 ("settle-report", "정산레포트", "settle.report"),
-                 ("settle-pnc", "정산레포트(PNC)", "settle.pnc"),
-                 ("settle-salmon", "연어입고", "settle.salmon")),
+    Rail("sales", ":material/payments:", "매출·손익", (
+        Major("매출·손익", "Sales & P&L", (
+            _mid("매출 분석",
+                 _hub("sales-overview", "매출 현황", ("일자별", "sales-daily"), ("월별", "sales-monthly"), ("요일별", "sales-weekday"),
+                      ("시간대별", "sales-hourly"), ("실시간", "sales-realtime"), ("누적 대비", "sales-cumulative"),
+                      ("기간 비교", "sales-compare")),
+                 _hub("sales-guests", "객수·객단가", ("일자별 객수", "sales-customers"), ("객단가·회전율", "sales-ticket")),
+                 _hub("menu-analysis", "메뉴 분석", ("판매현황", "menu-status"), ("월별", "menu-monthly"), ("일자별", "menu-daily"),
+                      ("시간대별", "menu-hourly"))),
+            _mid("결제·정산",
+                 _hub("pay-cancel", "결제수단·취소", ("신용카드", "pay-card"), ("간편결제", "pay-easy"), ("현금", "pay-cash"),
+                      ("상품권·기타", "pay-etc"), ("매출취소", "cancel-sales"), ("매출변환", "cancel-convert"),
+                      ("주문·메뉴취소", "cancel-order")),
+                 _hub("settlement", "정산", ("정산레포트", "settle-report"), ("정산레포트(PNC)", "settle-pnc"),
+                      ("매출영수증", "settle-receipts"), ("영수증 상세", "settle-detail"), ("연어입고", "settle-salmon"))),
+            _mid("손익", ("sales-fl", "원가·인건비 (FL 코스트)", "sales.fl")),
         )),
     )),
-    Rail("purchase", ":material/inventory_2:", "구매/발주", (
-        Major("발주 및 재고관리", "Ordering & Inventory", (
-            _mid("발주관리",
-                 ("po-request", "구매청구", "po.request"),
-                 ("po-request-detail", "구매청구 상세내역", "po.request_detail"),
-                 ("po-leadtime", "발주 리드타임 관리", "po.leadtime"),
-                 ("po-auto", "자동 발주 추천", "po.auto"),
-                 ("po-engine", "발주 추천 (이력 기반)", "po.engine")),
-            _mid("입고관리",
-                 ("recv-by-po", "구매발주서 기준", "recv.by_po"),
-                 ("recv-general", "일반입고", "recv.general"),
-                 ("recv-detail", "입고 상세내역", "recv.detail"),
-                 ("recv-returns", "반품", "recv.returns")),
-            _mid("기타입출고",
-                 ("io-loss", "손망실 상세내역", "io.loss"),
-                 ("io-transfer", "이체 상세내역", "io.transfer"),
-                 ("io-transfer-request", "이체요청", "io.transfer_request")),
-            _mid("수불관리",
-                 ("stock-flow", "수불현황", "stock.flow"),
-                 ("stock-input", "매장별 재고입력", "stock.input"),
-                 ("stock-history", "매장별 재고입력 이력", "stock.history"),
-                 ("stock-forecast", "안전재고/소진율 예측", "stock.forecast")),
+    Rail("purchase", ":material/inventory_2:", "발주·재고", (
+        Major("발주 및 재고", "ORDO Supply", (
+            _mid("발주",
+                 _hub("po-flow", "발주 업무", ("① 발주 추천", "po-auto"), ("② 구매청구", "po-request"),
+                      ("③ 청구 내역", "po-request-detail"), ("④ 입고 처리", "recv-by-po")),
+                 _hub("po-analysis", "발주 분석", ("이력 기반 추천", "po-engine"), ("리드타임", "po-leadtime"))),
+            _mid("입고·재고",
+                 _hub("receiving", "입고·반품", ("일반입고", "recv-general"), ("입고 상세", "recv-detail"), ("반품", "recv-returns")),
+                 _hub("stock", "재고 관리", ("수불현황", "stock-flow"), ("재고 입력", "stock-input"), ("입력 이력", "stock-history"),
+                      ("안전재고·소진 예측", "stock-forecast")),
+                 _hub("stock-io", "기타 입출고", ("손망실", "io-loss"), ("이체 내역", "io-transfer"), ("이체요청", "io-transfer-request"))),
         )),
     )),
-    Rail("hr", ":material/groups:", "인력/스케줄", (
-        Major("인력 및 스케줄 관리", "HR & Scheduling", (
-            _mid("근태 및 스케줄",
-                 ("hr-schedule", "월간 근무 스케줄표", "hr.schedule"),
-                 ("hr-punch", "파트타임/정직원 출퇴근 기록", "hr.punch"),
+    Rail("hr", ":material/groups:", "인력", (
+        Major("인력 및 스케줄", "ORDO Team · Guide", (
+            _mid("근무",
+                 _hub("hr-work", "근무 스케줄", ("월간 스케줄표", "hr-schedule"), ("출퇴근 기록", "hr-punch")),
                  ("hr-swap", "휴무·연차·단축 신청", "hr.request")),
-            _mid("인건비 분석",
-                 ("hr-staffing", "일자별 적정 인력 판단", "hr.staffing"),
-                 ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio")),
-            _mid("교육",
-                 ("hr-guide", "신입 교육 진도", "hr.guide"),
-                 ("hr-training", "1:1 교육자료 만들기", "hr.training")),
+            _mid("인건비", _hub("hr-cost", "적정 인력·인건비", ("일자별 적정 인력", "hr-staffing"), ("인건비율(L%)", "hr-labor"))),
+            _mid("교육", _hub("hr-edu", "교육", ("1:1 교육자료", "hr-training"), ("신입 교육 진도", "hr-guide"))),
         )),
     )),
-    Rail("settings", ":material/settings:", "설정/계정", (
+    Rail("settings", ":material/settings:", "설정", (
         Major("설정/계정", "Settings & Account", (
             _mid("매장", ("set-store", "매장 설정 (휴무·기준일)", "set.store"),
                  ("set-items", "품목 마스터", "set.items"),
@@ -144,24 +179,45 @@ RAILS = (
 )
 
 DEFAULT_LEAF = "home"
+# 묶음 화면에 탭으로 들어가지 않은 옛 에이전트 화면은 작업공간으로 보낸다
+_TO_AGENT = ("ai-report", "ai-alerts", "ai-chat-order", "ai-chat-leadtime", "ai-chat-schedule")
 
 
 # ---- 조회용 색인 ----
 def _index():
-    out = {}
+    """메뉴에 보이는 소메뉴 + 탭으로 들어간 화면 단위. 화면 단위의 위치는 (레일, 대메뉴, 묶음 화면의 중메뉴, 단위)이고 HOME 은 묶음 id."""
+    out, home = {}, {}
     for rail in RAILS:
         for major in rail.majors:
             for mid in major.mids:
                 for leaf in mid.leaves:
                     assert leaf.id not in out, f"중복 id: {leaf.id}"
                     out[leaf.id] = (rail, major, mid, leaf)
-    return out
+                    for label, unit in hub_tabs(leaf):
+                        assert unit.id not in home, f"두 묶음에 들어간 화면: {unit.id}"
+                        home[unit.id] = (leaf.id, label)
+    for uid, unit in _UNITS.items():
+        if uid in home:
+            hub_id, label = home[uid]
+            rail, major, mid, _hub_leaf = out[hub_id]
+            out[uid] = (rail, major, Mid(_hub_leaf.title, ()), unit)
+        else:
+            rail, major, mid, agent = out["agent"]
+            out[uid] = (rail, major, mid, unit)
+            home[uid] = ("agent", "")
+    return out, home
 
 
-_INDEX = _index()
+_INDEX, _HOME = _index()
+
+
+def menu_leaves() -> list[Leaf]:
+    """좌측 메뉴에 보이는 소메뉴."""
+    return [lf for r in RAILS for m in r.majors for mid in m.mids for lf in mid.leaves]
 
 
 def all_leaves() -> list[Leaf]:
+    """주소가 있는 모든 화면 (메뉴 소메뉴 + 탭 화면 단위)."""
     return [v[3] for v in _INDEX.values()]
 
 
@@ -171,6 +227,11 @@ def get_leaf(leaf_id: str) -> Leaf:
 
 def has_leaf(leaf_id: str) -> bool:
     return leaf_id in _INDEX
+
+
+def hub_of(leaf_id: str) -> tuple[str, str] | None:
+    """탭 화면 단위면 (묶음 화면 id, 탭 이름). 메뉴에 바로 있는 화면이면 None."""
+    return _HOME.get(leaf_id)
 
 
 def rail_of(leaf_id: str) -> Rail:
@@ -187,8 +248,7 @@ def breadcrumb(leaf_id: str) -> list[str]:
 
 
 def icon_of(leaf_id: str) -> str:
-    rail, major, _mid, _leaf = _INDEX[leaf_id]
-    return ":material/smart_toy:" if major.en == "AI Assistant" else rail.icon   # AI 메뉴는 홈 레일에 있지만 로봇 아이콘
+    return _INDEX[leaf_id][0].icon
 
 
 # ---- 검색 ----

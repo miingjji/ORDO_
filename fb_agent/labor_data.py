@@ -50,6 +50,29 @@ def schedule_grid(ym: str, dept: str = "전체") -> pd.DataFrame:
     return out.rename(columns={"주부서": "부서"}).reset_index(drop=True)
 
 
+def schedule_roster(ym: str, dept: str = "전체") -> tuple[list[pd.Timestamp], list[dict]]:
+    """스케줄표 화면용: (그 달 날짜들, 사람별 행). 행 = 직급·이름·부서·구분(직원/PT)·근무일수·근무시간·cells{날짜: (코드, 종류, 시간)}.
+    순서는 schedule_grid 와 같다(직급 순 → 이름)."""
+    d = _t("근무일별")
+    d = d[(d["월"] == ym) & d["집계"]]
+    if dept != "전체":
+        d = d[d["주부서"] == dept]
+    if d.empty:
+        return [], []
+    d = d.assign(날짜=pd.to_datetime(d["날짜"]))
+    days = sorted(d["날짜"].unique())
+    pm = _t("인원월별")
+    pm = pm[pm["월"] == ym].set_index("이름")
+    rows = []
+    for (rank, role, name, part), g in d.groupby(["직급순위", "직급", "이름", "주부서"], sort=True):
+        g = g.drop_duplicates("날짜")
+        rows.append({"직급": role, "이름": name, "부서": part, "구분": "PT" if (g["구분"] != "직원").all() else "직원", "rank": rank,
+                     "근무일수": int(pm["근무일수"].get(name, 0)), "근무시간": float(pm["근무시간"].get(name, 0.0)),
+                     "cells": {r["날짜"]: (str(r["원문"]), str(r["종류"]), float(r["근무시간"])) for _, r in g.iterrows()}})
+    rows.sort(key=lambda r: (r["구분"] != "직원", r["rank"], r["이름"]))
+    return list(days), rows
+
+
 def staff_hours(ym: str) -> pd.DataFrame:
     """직원(연봉)·PT리더의 그 달 근무시간. 기준 174시간 대비 +는 연장(OT) 추정. 직급 순."""
     pm = _t("인원월별")

@@ -25,6 +25,8 @@ CREATE TABLE IF NOT EXISTS requests (
     status TEXT NOT NULL DEFAULT '대기', created_at TEXT NOT NULL,
     decided_at TEXT, decided_by TEXT, agent_action TEXT, substitute TEXT NOT NULL DEFAULT '', delta_hours REAL NOT NULL DEFAULT 0);
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_request ON requests(name, day) WHERE status IN ('대기', '승인');
+CREATE TABLE IF NOT EXISTS availability (
+    name TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (name, day));
 CREATE TABLE IF NOT EXISTS guide_progress (name TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS guide_answers (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, at TEXT NOT NULL,
@@ -139,6 +141,37 @@ def unavailable(day: date) -> set[str]:
             if r["status"] == APPROVED and r["substitute"]:
                 out.add(r["substitute"])
     return out
+
+
+# ---------------- 근무 가능 시간 (다음 달 배치안에 반영) ----------------
+AVAIL = ("불가", "가능")       # 못 나오는 날 · 더 나올 수 있는 날
+
+
+def set_availability(name: str, ym: str, unable: list, extra: list) -> None:
+    """그 달 제출을 통째로 바꾼다. 같은 날을 둘 다 고르면 '불가'를 따른다."""
+    with closing(_connect()) as con, con:
+        con.execute("DELETE FROM availability WHERE name = ? AND day LIKE ?", (name, f"{ym}-%"))
+        now = _now()
+        for status, days in (("가능", extra), ("불가", unable)):
+            for d in days:
+                con.execute("INSERT OR REPLACE INTO availability(name, day, status, updated_at) VALUES (?, ?, ?, ?)",
+                            (name, d.isoformat(), status, now))
+
+
+def availability(ym: str, name: str | None = None) -> dict:
+    """{이름: {date: '불가'|'가능'}}."""
+    sql, args = "SELECT name, day, status FROM availability WHERE day LIKE ?", [f"{ym}-%"]
+    if name:
+        sql, args = sql + " AND name = ?", args + [name]
+    out: dict = {}
+    for r in _query(sql, tuple(args)):
+        out.setdefault(r["name"], {})[date.fromisoformat(r["day"])] = r["status"]
+    return out
+
+
+def availability_updated(ym: str) -> dict:
+    """{이름: 마지막 제출 시각}."""
+    return {r["name"]: r["at"] for r in _query("SELECT name, MAX(updated_at) AS at FROM availability WHERE day LIKE ? GROUP BY name", (f"{ym}-%",))}
 
 
 # ---------------- 교육(Guide) 진도 ----------------

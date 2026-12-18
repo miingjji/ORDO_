@@ -93,6 +93,7 @@ _UNITS = {lf[0]: Leaf(*lf) for lf in (
     ("stock-history", "매장별 재고입력 이력", "stock.history"),
     ("stock-forecast", "안전재고/소진율 예측", "stock.forecast"),
     ("hr-schedule", "월간 근무 스케줄표", "hr.schedule"),
+    ("hr-draft", "다음 달 배치안", "hr.draft"),
     ("hr-punch", "파트타임/정직원 출퇴근 기록", "hr.punch"),
     ("hr-staffing", "일자별 적정 인력 판단", "hr.staffing"),
     ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio"),
@@ -161,7 +162,7 @@ RAILS = (
     Rail("hr", ":material/groups:", "인력", (
         Major("인력 및 스케줄", "ORDO Team · Guide", (
             _mid("근무",
-                 _hub("hr-work", "근무 스케줄", ("월간 스케줄표", "hr-schedule"), ("출퇴근 기록", "hr-punch")),
+                 _hub("hr-work", "근무 스케줄", ("월간 스케줄표", "hr-schedule"), ("다음 달 배치안", "hr-draft"), ("출퇴근 기록", "hr-punch")),
                  ("hr-swap", "휴무·연차·단축 신청", "hr.request")),
             _mid("인건비", _hub("hr-cost", "적정 인력·인건비", ("일자별 적정 인력", "hr-staffing"), ("인건비율(L%)", "hr-labor"))),
             _mid("교육", _hub("hr-edu", "교육", ("1:1 교육자료", "hr-training"), ("신입 교육 진도", "hr-guide"))),

@@ -224,6 +224,8 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 .roster td.c.off {{ color: #B0B8C1; font-weight: 400; }}
 .roster td.c.leave {{ color: {ACCENT_DARK}; font-weight: 600; background: {TINT}; }}
 .roster td.c.na {{ background: repeating-linear-gradient(135deg, #F9FAFB 0 4px, #EEF0F3 4px 5px); }}
+.roster td.c.ordo-add {{ box-shadow: inset 0 0 0 2px {ACCENT}; }} .roster td.c.ordo-cut {{ box-shadow: inset 0 0 0 2px #B0B8C1; }}
+.roster-legend .k.ordo-add {{ box-shadow: inset 0 0 0 2px {ACCENT}; }} .roster-legend .k.ordo-cut {{ box-shadow: inset 0 0 0 2px #B0B8C1; }}
 .roster tbody tr:not(.sec):hover td {{ background-color: #F7F9FC; }}
 .roster tr.sec td {{ background: #F9FAFB; color: {MUTED}; font-weight: 700; font-size: 0.8rem; height: auto; padding-block: 0.35rem; border-top: 1px solid {LINE}; }}
 .roster tfoot td {{ position: sticky; bottom: 0; z-index: 1; background: #F9FAFB; border-top: 1px solid {LINE}; font-weight: 700; color: {HEADING}; padding-block: 0.45rem; }}

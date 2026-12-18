@@ -10,6 +10,7 @@ from labor import START
 from labor_data import DOW
 import sales_data
 import staffing_agent as sa
+import team_plan
 import accounts
 import store_db
 from menu import Leaf
@@ -67,8 +68,8 @@ def roster_html(days, rows, today) -> str:
         for r in part:
             cells = []
             for d in days:
-                code, kind, hours = r["cells"].get(d, ("", "", 0.0))
-                cls = ["c"] + (["we"] if d.weekday() >= 5 else []) + (["now"] if d.date() == today else [])
+                code, kind, hours, *mark = r["cells"].get(d, ("", "", 0.0))      # mark = (css 클래스, 설명) — 배치안에서 ORDO 가 바꾼 칸
+                cls = ["c"] + (["we"] if d.weekday() >= 5 else []) + (["now"] if d.date() == today else []) + ([mark[0]] if mark else [])
                 if not code:
                     cls.append("na"); txt, tip = "", "입사 전·퇴사 후"
                 elif kind == "근무":
@@ -77,8 +78,10 @@ def roster_html(days, rows, today) -> str:
                 elif kind == "휴무":
                     cls.append("off"); txt, tip = "휴", "휴무"
                 else:
-                    cls.append("leave"); txt, tip = OFF_LABEL.get(kind, escape(kind)), kind
-                cells.append(f'<td class="{" ".join(cls)}" title="{r["이름"]} {d:%m/%d} · {tip}">{txt}</td>')
+                    cls.append("leave"); txt, tip = OFF_LABEL.get(kind, escape(kind)), kind + (f" {code} · {hours:g}시간" if hours else "")
+                if mark:
+                    tip += f" · {mark[1]}"
+                cells.append(f'<td class="{" ".join(cls)}" title="{escape(r["이름"])} {d:%m/%d} · {escape(tip)}">{txt}</td>')
             body.append(f'<tr><td class="nm"><b>{escape(r["이름"])}</b><span>{escape(str(r["직급"]))} · {escape(r["부서"])}</span></td>'
                         + "".join(cells) + f'<td class="tot"><b>{r["근무시간"]:,.0f}h</b><span>{r["근무일수"]}일</span></td></tr>')
     foot = "".join(f'<td class="c{" we" if d.weekday() >= 5 else ""}{" now" if d.date() == today else ""}">{count[d]}</td>' for d in days)
@@ -225,8 +228,14 @@ ACTION_BADGE = {"승인": ":green-badge[:material/check_circle: 승인 권장]",
 
 
 @st.cache_data(show_spinner=False)
-def _plan(ym: str):
+def _plan_cached(ym: str, version: tuple):      # version = 정제 파일 수정 시각 → 새 자료면 다시 계산
     return sa.month_plan(ym)
+
+
+def _plan(ym: str):
+    """배치안 달은 근무 가능 시간 제출로 바뀌므로 캐시하지 않는다(배치안 자체는 team_plan 이 입력별로 캐시)."""
+    import team_plan
+    return sa.month_plan(ym) if ym == team_plan.draft_month() else _plan_cached(ym, sa.data_version())
 
 
 def _goal_card(ym: str, adjust: dict, n_done: int):
@@ -280,7 +289,8 @@ def requests(leaf: Leaf):
     rows = sa._foh_rows()
     first, last = rows["date"].min(), rows["date"].max()
     st.caption(":material/psychology: 직원이 휴대폰에서 보낸 신청이 여기에 쌓여요. 에이전트는 그날 빠지는 시간과 필요 근무시간 범위를 보고 "
-               f"**승인 권장 / 대체 후 승인 / 보류 권장**을 이유와 함께 추천하고, 확정은 관리자가 해요. 스케줄 자료는 {first:%Y-%m-%d}~{last:%Y-%m-%d}까지 있어요.")
+               f"**승인 권장 / 대체 후 승인 / 보류 권장**을 이유와 함께 추천하고, 확정은 관리자가 해요. 실제 스케줄은 {first:%Y-%m-%d}~{team_plan.data_end():%Y-%m-%d}, "
+               f"{team_plan.draft_month()}은 ORDO 배치안(초안) 기준이에요.")
     _queue()
     with st.expander("직원 대신 신청 넣기", icon=":material/edit_calendar:"):
         _manual_form(rows, first, last)
@@ -319,8 +329,10 @@ def _request_card(r: dict, last, adjust: dict):
     elif r["day"] > last:
         st.caption(":material/info: 이 날짜의 스케줄이 아직 없어 추천할 수 없어요.")
     else:
+        if r["day"] > team_plan.data_end():
+            st.caption(":material/auto_awesome: 이 날짜는 실제 스케줄이 아니라 ORDO 배치안(초안) 기준으로 판단했어요.")
         dec = sa.evaluate_request(r["name"], r["day"], r["kind"], r["cut_hours"], adjust=adjust,
-                                  unavailable=store_db.unavailable(r["day"]))
+                                  unavailable=store_db.unavailable(r["day"]) | team_plan.trainees())
         _decision_card(dec, f"{r['day']:%Y-%m}", adjust, key=f"req{r['id']}-")
     b1, b2, _ = st.columns([1, 1, 3])
     for col, label, approve in ((b1, "승인", True), (b2, "반려", False)):

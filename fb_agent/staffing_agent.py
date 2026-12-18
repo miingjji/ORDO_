@@ -53,6 +53,49 @@ def sales_history() -> pd.Series:
     return _sf().load_history()
 
 
+# ---------------- 새 자료가 들어오면 다시 계산 ----------------
+def data_version() -> tuple:
+    """매출·스케줄 정제 파일의 (이름, 수정 시각). 파일을 새로 넣으면 바뀐다."""
+    import labor_data
+    files = sorted((_sf().DATA / "cleaned").glob("20*/매출일자별_정제.csv")) + sorted(labor_data.DIR.glob("*.csv"))
+    return tuple((f.name, f.stat().st_mtime_ns) for f in files)
+
+
+_SEEN: list = []
+
+
+def refresh() -> bool:
+    """정제 파일이 바뀌었으면 캐시를 비워 예측·배치안을 새 자료로 다시 계산하게 한다. 비웠으면 True."""
+    v = data_version()
+    if _SEEN and _SEEN[0] == v:
+        return False
+    first = not _SEEN
+    _SEEN[:] = [v]
+    if first:
+        return False
+    import labor_data
+    import team_plan
+    for f in (daily_hours, sales_history, _actual_rows, labor_data._read, team_plan._cached, team_plan._forecast):
+        f.cache_clear()
+    return True
+
+
+def forecast_for(d: date) -> float | None:
+    """그날 매출 예측. 실제 스케줄이 있는 날은 스케줄을 짤 때(2주 전) 알 수 있던 자료만,
+    배치안 날짜(스케줄 자료가 끝난 뒤)는 지금 있는 가장 최근 매출까지 써서 자료가 들어올 때마다 다시 낸다."""
+    sales = sales_history()
+    sched_end = daily_hours().index.max()
+    h = HORIZON if d <= sched_end else max(1, (d - sales.index.max()).days)
+    return _sf().forecast(sales, d, horizon=h)
+
+
+def per_person(hours: pd.DataFrame, before: date) -> dict:
+    """{묶음: 1인 평균 근무시간} — before 직전 12개월. 필요 근무시간 ÷ 이 값 = 필요 인원."""
+    start = date(before.year - 1, before.month, 1)
+    h = hours[(hours.index >= start) & (hours.index < before)]
+    return {g: float(x["시간"].sum() / x["인원"].sum()) for g, x in h.groupby([group_of(i) for i in h.index]) if x["인원"].sum()}
+
+
 def fit(hours: pd.DataFrame, sales: pd.Series, before: date) -> dict:
     """before 직전 12개월로 {묶음: (a, b)}. 근무시간 = a + b × 매출(백만 원)."""
     start = date(before.year - 1, before.month, 1) if before.day == 1 else before - timedelta(days=365)
@@ -85,32 +128,39 @@ def judge(hours: float, rng: tuple[float, float, float]) -> str:
 
 
 def month_plan(ym: str, dept: str = "FOH") -> pd.DataFrame:
-    """그 달 날짜별: 예상 매출(2주 전 예측)·필요 근무시간 범위·스케줄 근무시간·판단, 실제 매출이 있으면 함께."""
+    """그 달 날짜별: 예상 매출(forecast_for)·필요 근무시간 범위·필요 인원·스케줄 근무시간·판단, 실제 매출이 있으면 함께."""
     import store_calendar as sc
     y, m = map(int, ym.split("-"))
     first = date(y, m, 1)
     last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
     hours, sales = daily_hours(dept), sales_history()
     model = fit(hours, sales, first)
+    sched_h = schedule_hours(dept)
+    drafted = first > hours.index.max() if len(hours) else False
+    pp = per_person(hours, first)
     rows = []
     for i in range((last - first).days + 1):
         d = first + timedelta(days=i)
         closed = sc.is_closed(d)
-        sched = hours["시간"].get(d)
-        fc = None if closed else _sf().forecast(sales, d, horizon=HORIZON)
+        sched = sched_h["시간"].get(d)
+        fc = None if closed else forecast_for(d)
         rng = need(model, d, fc) if fc else None
+        per = pp.get(group_of(d))
+        ppl = [max(1, round(x / per)) for x in rng] if rng and per else [None] * 3
         rows.append({
             "날짜": d, "요일": "월화수목금토일"[d.weekday()], "묶음": group_of(d),
             "예상매출": fc, "실제매출": sales.get(d),
             "필요_중앙": rng[0] if rng else None, "필요_하한": rng[1] if rng else None, "필요_상한": rng[2] if rng else None,
-            "스케줄시간": sched, "인원": hours["인원"].get(d),
+            "필요인원": ppl[0], "필요인원_하한": ppl[1], "필요인원_상한": ppl[2],
+            "스케줄시간": sched, "인원": sched_h["인원"].get(d), "초안": drafted,
             "판단": "휴점" if closed else "스케줄 없음" if sched is None else (judge(sched, rng) if rng else "판단 불가"),
         })
     return pd.DataFrame(rows)
 
 
 def months() -> list[str]:
-    h = daily_hours()
+    """스케줄이 있는 달 + 배치안 달."""
+    h = schedule_hours()
     return sorted({f"{d:%Y-%m}" for d in h.index})
 
 
@@ -134,6 +184,23 @@ def backtest(start: date, end: date, dept: str = "FOH") -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def headcount_backtest(bt: pd.DataFrame, dept: str = "FOH") -> pd.DataFrame:
+    """backtest() 결과를 인원으로: 필요 근무시간 ÷ 직전 12개월 1인 평균 근무시간 → 반올림 인원, 실제 근무 인원과 비교."""
+    hours = daily_hours(dept)
+    out, pps = [], {}
+    for _, r in bt.iterrows():
+        first = date(r["date"].year, r["date"].month, 1)
+        pp = pps.setdefault(first, per_person(hours, first))
+        out.append({"date": r["date"], "group": r["group"], "actual": int(hours["인원"][r["date"]]),
+                    "pred": round(r["pred"] / pp[r["group"]]), "habit": round(r["habit"] / pp[r["group"]])})
+    return pd.DataFrame(out)
+
+
+def within(hb: pd.DataFrame, col: str = "pred", k: int = 1) -> float:
+    """±k명 안에 맞은 날 비율(%)."""
+    return float(((hb[col] - hb["actual"]).abs() <= k).mean() * 100)
+
+
 def wape(bt: pd.DataFrame, col: str = "pred") -> float:
     return float((bt["actual"] - bt[col]).abs().sum() / bt["actual"].sum() * 100)
 
@@ -149,6 +216,10 @@ if __name__ == "__main__":
     for g, x in bt.groupby("group"):
         print(f"  {g}: 모델 {wape(x):.1f}%  습관 {wape(x, 'habit'):.1f}%")
     print("범위(P10~P90 배율):", bands_from(bt))
+    hb = headcount_backtest(bt)
+    print(f"필요 인원 ±1명 안: 모델 {within(hb):.0f}%  요일 습관 {within(hb, 'habit'):.0f}%  인원 오차 모델 {wape(hb):.1f}% 습관 {wape(hb, 'habit'):.1f}%")
+    for g, x in hb.groupby("group"):
+        print(f"  {g}: ±1명 모델 {within(x):.0f}%  습관 {within(x, 'habit'):.0f}%  (실제 평균 {x['actual'].mean():.1f}명)")
 
 
 # ---------------- 신청 처리 (휴무·연차·대휴·근무 단축) ----------------
@@ -188,12 +259,35 @@ class Decision:
     notes: list = field(default_factory=list)
 
 
-def _foh_rows(dept: str = "FOH") -> pd.DataFrame:
+@lru_cache(maxsize=4)
+def _actual_rows(dept: str = "FOH") -> pd.DataFrame:
+    """실제 스케줄(정제 자료)의 그 부서 행. 캐시를 공유하니 고치지 말고 걸러서만 쓴다."""
     import labor_data
     d = labor_data._t("근무일별")
     d = d[d["부서"] == dept].copy()
     d["date"] = [date.fromisoformat(x) for x in d["날짜"].astype(str)]
     return d
+
+
+def _foh_rows(dept: str = "FOH") -> pd.DataFrame:
+    """실제 스케줄 + 그 다음 달 ORDO 배치안(초안, team_plan). 초안 행은 '초안' 열이 True."""
+    d = _actual_rows(dept).assign(초안=False)
+    if dept != "FOH":
+        return d
+    import team_plan
+    return pd.concat([d, team_plan.current(dept).rows.assign(초안=True)], ignore_index=True)
+
+
+def schedule_hours(dept: str = "FOH") -> pd.DataFrame:
+    """daily_hours(실제) + 배치안 달의 날짜별 근무시간·인원. 필요 시간 모델을 맞출 때는 실제(daily_hours)만 쓴다."""
+    h = daily_hours(dept)
+    if dept != "FOH":
+        return h
+    import team_plan
+    r = team_plan.current(dept).rows
+    r = r[r["종류"].isin(["근무", "훈련"])]
+    dh = r.groupby("date").agg(시간=("근무시간", "sum"), 인원=("이름", "nunique"))
+    return pd.concat([h, dh[~dh.index.isin(h.index)]]).sort_index()
 
 
 def _paid_holiday(h: float) -> float:
@@ -210,6 +304,24 @@ def _streak(dates_worked: set, day: date) -> int:
     return n
 
 
+def assess(kind: str, week: float, month_hours: float, streak: int, add_hours: float) -> tuple[float | None, list]:
+    """그날 add_hours 를 더 넣을 때 (추가 비용, 문제 표시). week·month_hours = 넣기 전 그 주·그 달 근무시간, streak = 넣으면 연속 근무일."""
+    flags, cost = [], None
+    if kind in WAGE:
+        w = WAGE[kind]
+        cost = add_hours * w + (_paid_holiday(week + add_hours) - _paid_holiday(week)) * w
+        if week < 15 <= week + add_hours:
+            flags.append("주휴 새로 생김")
+    else:
+        cost = 0.0
+        if month_hours + add_hours > BASE_HOURS:
+            flags.append(f"월 {BASE_HOURS}시간 초과(OT {month_hours + add_hours - BASE_HOURS:.1f}시간)")
+            cost = None
+    if streak >= MAX_STREAK:
+        flags.append(f"{streak}일 연속 근무")
+    return cost, flags
+
+
 def candidates(day: date, add_hours: float, exclude: str, rows: pd.DataFrame | None = None) -> list[Candidate]:
     """그날 '휴무'인 사람에게 add_hours 를 넣었을 때의 부담. 문제 표시가 적고 추가 비용이 적은 순."""
     d = _foh_rows() if rows is None else rows
@@ -221,19 +333,7 @@ def candidates(day: date, add_hours: float, exclude: str, rows: pd.DataFrame | N
         mine = d[(d["이름"] == r["이름"]) & d["종류"].isin(["근무", "훈련"]) & d["집계"]]
         week = float(mine[(mine["date"] >= mon) & (mine["date"] <= mon + timedelta(days=6))]["근무시간"].sum())
         mh = float(mine[mine["월"] == month]["근무시간"].sum())
-        flags, cost = [], None
-        if r["구분"] in WAGE:
-            w = WAGE[r["구분"]]
-            cost = add_hours * w + (_paid_holiday(week + add_hours) - _paid_holiday(week)) * w
-            if week < 15 <= week + add_hours:
-                flags.append("주휴 새로 생김")
-        else:
-            cost = 0.0
-            if mh + add_hours > BASE_HOURS:
-                flags.append(f"월 {BASE_HOURS}시간 초과(OT {mh + add_hours - BASE_HOURS:.1f}시간)")
-                cost = None
-        if _streak(set(mine["date"]), day) >= MAX_STREAK:
-            flags.append(f"{_streak(set(mine['date']), day)}일 연속 근무")
+        cost, flags = assess(r["구분"], week, mh, _streak(set(mine["date"]), day), add_hours)
         out.append(Candidate(r["이름"], r["구분"], week, mh, add_hours, cost, flags))
     out.sort(key=lambda c: (len(c.flags), c.extra_cost if c.extra_cost is not None else 1e12, c.week_hours))
     return out
@@ -253,10 +353,10 @@ def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, de
     dec.shift = str(r["원문"])
     dec.lost_hours = float(r["근무시간"]) if kind != "단축" else min(float(cut_hours), float(r["근무시간"]))
     hours, sales = daily_hours(dept), sales_history()
-    dec.before = float(hours["시간"].get(day, 0.0)) + float((adjust or {}).get(day, 0.0))
+    dec.before = float(schedule_hours(dept)["시간"].get(day, 0.0)) + float((adjust or {}).get(day, 0.0))
     dec.after = dec.before - dec.lost_hours
     model = fit(hours, sales, date(day.year, day.month, 1))
-    fc = _sf().forecast(sales, day, horizon=HORIZON)
+    fc = forecast_for(day)
     dec.rng = need(model, day, fc) if fc else None
     if kind in ("연차", "대휴"):
         dec.notes.append(f"{kind} 잔여 일수는 스케줄 자료에 없어 직접 확인해 주세요.")

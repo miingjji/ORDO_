@@ -29,7 +29,7 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
 .tile img { display: block; width: 100%; aspect-ratio: var(--ar); object-fit: cover; }
 .tile span { display: block; padding: 7px 4px; }
 .seen { border-color: #3182F6; }
-.row { display: block; width: 100%; padding: 14px 16px; text-align: left; font-size: 16px; }
+.row { display: block; width: 100%; padding: 14px 16px; text-align: left; font-size: 15px; }
 .big { margin-top: 10px; border-radius: 12px; overflow: hidden; border: 1px solid #E5E8EB; }
 .big img { display: block; width: 100%; max-height: 260px; object-fit: cover; }
 .on { border-color: #3182F6; box-shadow: 0 0 0 2px #3182F6; z-index: 2; }
@@ -38,12 +38,12 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
 .wrong { border-color: #D63A3F; box-shadow: 0 0 0 2px #D63A3F; z-index: 2; }
 button:focus-visible { outline: 3px solid #1B64DA; outline-offset: 2px; z-index: 3; }
 button:disabled { cursor: default; }
-.note { margin-top: 10px; padding: 12px 14px; min-height: 66px; box-sizing: border-box; background: #fff; border: 1px solid #E5E8EB; border-radius: 12px; font-size: 16px; line-height: 1.55; }
+.note { margin-top: 10px; padding: 12px 14px; min-height: 66px; box-sizing: border-box; background: #fff; border: 1px solid #E5E8EB; border-radius: 12px; font-size: 15px; line-height: 1.55; }
 .note.float { position: sticky; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 18px rgba(25, 31, 40, 0.12); }
-.note b { display: block; color: #191F28; font-size: 17px; }
+.note b { display: block; color: #191F28; font-size: 16px; }
 .count { margin-top: 6px; font-size: 13px; color: #4E5968; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: #fff; border-top: 1px solid #E5E8EB; padding: 12px max(16px, calc(50vw - 224px)) calc(12px + env(safe-area-inset-bottom)); }
-.ok { display: block; width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #3182F6; color: #fff; font-size: 17px; font-weight: 700; }
+.ok { display: block; width: 100%; min-height: 52px; border: 0; border-radius: 12px; background: #3182F6; color: #fff; font-size: 16px; font-weight: 700; }
 .ok:disabled { background: #E5E8EB; color: #4E5968; }
 """
 

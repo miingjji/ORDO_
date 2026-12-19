@@ -17,9 +17,12 @@ def exam(leaf: Leaf):
     b, rows = G.bank(), store_db.guide_all()
     weak = {n: w for n, (s, _) in rows.items() if (w := ops_agent.weak_concepts(b, s, store_db.answers(n)))}
     stages = {s.sid: s.name for s in b.stages}
-    left, right = st.columns([1, 2], gap="large")
-    with left:
-        st.subheader("어떤 시험지를 뽑을까요?")
+    with st.container(key="desk-exam"):
+        left, right = st.columns([5, 9], gap="medium")
+    form = left.container(key="panel-exform")
+    with form:
+        with st.container(key="head-exform"):
+            st.html("<h4>어떤 시험지를 뽑을까요?</h4>")
         scope = st.radio("범위", [X.MOCK, *stages, *([X.WEAK] if weak else [])], key="ex_scope", format_func=lambda k: stages.get(k, k))
         who, cids = "", []
         if scope == X.WEAK:
@@ -39,8 +42,10 @@ def exam(leaf: Leaf):
     items = X.pick(b, scope, n, ss.ex_seed, cids)
     title = {X.MOCK: "신입 교육 모의고사", X.WEAK: "맞춤 복습 시험지"}.get(scope, f"{stages.get(scope, '')} 확인 시험지") + f" {ss.ex_seed}회"
     html = X.print_html(X.body(b, items, title, get_store(), who or "", with_key), title)
-    with left:
+    with form:
         st.download_button("시험지 파일 내려받기", html, file_name=f"{title}.html", mime="text/html", icon=":material/download:", on_click="ignore", width="stretch")
         st.caption("바로 인쇄하려면 미리보기 오른쪽 위의 '인쇄하기'를 누르세요.")
-    with right, st.container(key="exam-preview"):
+    with right, st.container(key="panel-expreview"):
+        with st.container(key="head-expreview"):
+            st.html(f"<h4>미리보기<span class='head-count'>{n}문항</span></h4>")
         st.iframe(html, height=760)

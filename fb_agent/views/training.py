@@ -138,6 +138,7 @@ def _preview_panel():
 
 def _small_heads(md: str) -> str:
     """문서 제목이 화면 제목보다 커 보이지 않게 한 화면 안에서는 작은 제목으로 낮춘다 (내려받는 파일은 그대로)."""
+    md = re.sub(r"\s*<br\s*/?>\s*", " · ", md)
     md = re.sub(r"</?u>", "", md)      # 밑줄 태그는 화면에 글자로 보인다
     return re.sub(r"(?m)^(#{1,6}) ", lambda m: "#" * min(6, len(m.group(1)) + 3) + " ", md)
 
@@ -173,7 +174,7 @@ def _result_panel(p: ta.Plan):
             with st.expander("이 자료를 이렇게 만들었어요"):
                 why = [p.fmt_reason, p.role_note, *p.notes]
                 if dropped:
-                    why.append(f"근거 쪽을 확인할 수 없는 항목 {dropped}개를 뺐어요.")
+                    why.append(f"근거 쪽이 없거나 글자가 깨진 항목 {dropped}개를 뺐어요.")
                 st.markdown("\n".join(f"- {w}" for w in why if w))
             if generated:
                 with st.expander(f"근거 매뉴얼 원문 ({len(p.chunks)}개)"):
@@ -219,7 +220,8 @@ def training(leaf: Leaf):
         st.info("OpenRouter API 키(OPENROUTER_API_KEY)가 없어 교육자료를 생성하지 않고, 찾은 매뉴얼 원문만 모아 보여 드려요. "
                 "fb_agent/.streamlit/secrets.toml 에 키를 넣으면 생성돼요.", icon=":material/key_off:")
 
-    left, right = st.columns([5, 7], gap="medium")
+    with st.container(key="desk-training"):
+        left, right = st.columns([5, 7], gap="medium")
     with left:
         go = _request_panel(roster)
     with right:

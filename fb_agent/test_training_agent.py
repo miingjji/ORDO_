@@ -242,5 +242,18 @@ class SheetTest(unittest.TestCase):
         self.assertGreater(h.index("정답글"), h.index("교육자용"))
 
 
-if __name__ == "__main__":
-    unittest.main()
+class Garbage(unittest.TestCase):
+    """무료 모델이 남기는 깨진 글자를 자료에 싣지 않는다."""
+
+    def test_trailing_bar_is_removed_and_broken_words_are_dropped(self):
+        c = ta.manual_chunks()[0]
+
+        def it(t):
+            return {"text": t, "source": c.id}
+        out, dropped = ta.validate({"covered": True, "goals": ["순서대로 한다. |", "FK 롱zut 제공"], "key_points": [it("정확히 한다. ||"), it("롱zut 을 낸다")],
+                                    "practice": [], "quiz": [], "coach_tip": ""}, [c])
+        self.assertEqual((out["goals"], [k["text"] for k in out["key_points"]], dropped), (["순서대로 한다."], ["정확히 한다."], 2))
+        self.assertFalse(ta.broken("RUNNER 업무, 500ml를 담는다", ""))
+
+    def test_manual_tables_keep_their_separator(self):
+        self.assertTrue(any("---|" in c.text for c in ta.manual_chunks()))

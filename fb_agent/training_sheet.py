@@ -97,8 +97,8 @@ STYLE = """
 .sheet .pg{color:#6B7684;font-size:12px;white-space:nowrap;margin-left:6px}
 .sheet b.q{color:#A31F1F;font-weight:700}
 .sheet .pics{display:flex;flex-wrap:wrap;gap:16px}
-.sheet figure{flex:1 1 280px;max-width:560px;margin:0 auto;border:1px solid #D1D6DB;break-inside:avoid}
-.sheet figure img{display:block;width:100%;max-height:520px;object-fit:contain;padding:8px}
+.sheet figure{display:flex;flex-direction:column;flex:1 1 280px;max-width:560px;margin:0 auto;border:1px solid #D1D6DB;break-inside:avoid}
+.sheet figure img{display:block;width:100%;margin:auto 0;max-height:520px;object-fit:contain;padding:8px}
 .sheet figcaption{border-top:1px solid #D1D6DB;background:#F9FAFB;padding:6px 10px;font-size:13px;font-weight:600}
 .sheet table{width:100%;border-collapse:collapse;margin:0}
 .sheet th{background:#F2F4F6;font-size:13px;font-weight:600;text-align:left;padding:7px 10px;border:1px solid #D1D6DB}

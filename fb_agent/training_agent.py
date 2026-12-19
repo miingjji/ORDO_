@@ -105,7 +105,7 @@ def parse_manual(text: str) -> list[Chunk]:
         m = _SRC.search(body)
         page = _page_label(*(m.groups() if m else (None, None)))
         for t, bd in parts:
-            clean = _SRC.sub("", bd).replace("---", "").strip()
+            clean = re.sub(r"(?m)^\s*---+\s*$", "", _SRC.sub("", bd)).strip()      # 쪽 나눔 줄만 지운다 (표의 |---| 는 남겨야 표로 보인다)
             if clean:
                 out.append(Chunk(f"S{len(out) + 1:03d}", t, page, roles_for(t), clean))
     return out
@@ -512,8 +512,18 @@ def _tidy(v):
         return [_tidy(x) for x in v]
     if isinstance(v, str):
         v = re.sub(r"^\s*(?:[>*•-]\s+)+", "", v)
+        v = re.sub(r"(?:\s*[|｜])+\s*$", "", v)                       # 줄 끝에 남은 표 구분선
         return re.sub(r"\s*\b(?:type|source|format)\s*:\s*[\w-]+\s*$", "", v, flags=re.I).strip()
     return v
+
+
+_BROKEN = re.compile(r"[가-힣]+[a-z]{2,}[가-힣]*")
+
+
+def broken(v, source: str) -> bool:
+    """한글 단어 한가운데가 영문 소문자로 깨진 글(예: '롱zut')인지. 매뉴얼에 그대로 있는 말은 괜찮다."""
+    text = " ".join(map(str, v.values())) if isinstance(v, dict) else str(v)
+    return any(w not in source for w in _BROKEN.findall(text))
 
 
 def validate(data: dict, chunks: list[Chunk]) -> tuple[dict, int]:
@@ -523,8 +533,13 @@ def validate(data: dict, chunks: list[Chunk]) -> tuple[dict, int]:
     ok = {c.id for c in chunks}
     dropped = 0
     out = _tidy(data)
+    source = " ".join(f"{c.title} {c.text}" for c in chunks)
+    out["goals"] = [g for g in out.get("goals", []) if not broken(g, source)]
+    dropped += len(data.get("goals", [])) - len(out["goals"])
+    if broken(out.get("coach_tip", ""), source):
+        out["coach_tip"] = ""
     for key in ("key_points", "practice", "quiz"):
-        keep = [it for it in out.get(key, []) if str(it.get("source", "")).strip() in ok]
+        keep = [it for it in out.get(key, []) if str(it.get("source", "")).strip() in ok and not broken(it, source)]
         dropped += len(data.get(key, [])) - len(keep)
         out[key] = keep
     if not out["key_points"]:

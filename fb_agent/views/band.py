@@ -104,7 +104,8 @@ def _inbox():
     rooms = store_db.rooms()
     names = [r["room"] for r in rooms]
     room = ss.get("band_room") or (names[0] if names else None)
-    left, right = st.columns([1, 2.4], gap="small")
+    with st.container(key="desk-talk"):
+        left, right = st.columns([1, 2.4], gap="small")
     with right, st.container(key="panel-talk"):
         if room is None:
             st.caption("왼쪽에서 직원을 골라 대화를 시작하세요.")

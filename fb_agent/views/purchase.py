@@ -103,9 +103,10 @@ def item_label(name: str) -> str:
 ALL_SUP = "전체 업체"
 
 
-def item_filter(key: str, items: list) -> list:
-    """품목을 고르기 전에 업체 선택 + 검색창(품목명·코드·규격)으로 후보를 좁힌다. 좁혀진 품목 목록을 돌려준다."""
-    c1, c2 = st.columns([2, 3], vertical_alignment="bottom")
+def item_filter(key: str, items: list, bar: bool = False) -> list:
+    """품목을 고르기 전에 업체 선택 + 검색창(품목명·코드·규격)으로 후보를 좁힌다. 좁혀진 품목 목록을 돌려준다. bar 면 다른 화면의 조회 조건처럼 흰 카드에 담는다."""
+    with st.container(key=f"filterbar-{key}") if bar else st.container():
+        c1, c2 = st.columns([2, 3], vertical_alignment="bottom")
     sups = sorted({it.supplier.name for it in items})
     sup = c1.selectbox("업체", [ALL_SUP, *sups], key=f"{key}_sup")
     q = c2.text_input("품목 검색", placeholder="품목명 · 품목코드 · 규격", key=f"{key}_q", icon=":material/search:").strip().lower()
@@ -438,7 +439,8 @@ def po_request(leaf: Leaf):
                                on_click=ss.__setitem__, args=("req_supplier", n))
         sup = labels[pick]
         items = ([ITEMS[n] for n in need] if sup == REQ_NEED else list(ITEMS.values()) if sup == REQ_ALL else by_sup[sup])
-        c1, c2 = st.columns([2, 3], vertical_alignment="bottom")
+        with st.container(key="filterbar-req"):
+            c1, c2 = st.columns([2, 3], vertical_alignment="bottom")
         q = c1.text_input("품목 검색", placeholder="이름 · 품목코드 · 규격", key="req_q").strip().lower()
         mids = sorted({it.mid for it in items if it.mid})
         mid = c2.segmented_control("분류", [REQ_ALL, *mids], default=REQ_ALL, key="req_mid") if len(mids) > 1 else REQ_ALL
@@ -590,7 +592,7 @@ def po_auto(leaf: Leaf):
         if short:
             st.markdown(stock_note())
         st.markdown(f"'{get_store()}' 현재 재고 기준입니다. 실제 재고는 '매장별 재고입력'에서 바꿀 수 있어요.")
-    pool = {it.name for it in item_filter("pa", list(ITEMS.values()))}
+    pool = {it.name for it in item_filter("pa", list(ITEMS.values()), bar=True)}
     narrowed = len(pool) != len(ITEMS)                                     # 업체·검색으로 좁히면 활동 없는 품목도 찾을 수 있게 한다
     c_state, c_tg = st.columns([7, 3], vertical_alignment="center")
     with c_tg:
@@ -1268,7 +1270,7 @@ def stock_flow(leaf: Leaf):
     week_ago = today - timedelta(days=7)
     st.caption("최근 7일 수불: 기초 + 입고 − 소비 − 손망실 − 반품 = 기말 (소비는 일 소비량 기준 추정). 수량은 품목의 단위(병·박스·팩·개 등)로 보여줘요.")
     results = [(it, g, r) for it, g, r in current_results() if it.usage_known]       # 일 소비량 근거가 없으면 주간 출고를 계산할 수 없다
-    pool = {it.name for it in item_filter("sf", [it for it, _g, _r in results])}      # 업체 선택 + 품목명·코드·규격 검색
+    pool = {it.name for it in item_filter("sf", [it for it, _g, _r in results], bar=True)}      # 업체 선택 + 품목명·코드·규격 검색
     rows = []
     for it, g, _r in results:
         if it.name not in pool:
@@ -1541,7 +1543,7 @@ def stock_forecast(leaf: Leaf):
     st.caption("현재 재고에서 일 소비량만큼 줄어드는 단순 예측입니다 (입고 미반영). 기본으로 잔여일이 짧은 8개를 보여줘요.")
     usable = [(it, g, r) for it, g, r in results if it.usage_known and it.daily_usage_g > 0 and r.days_left is not None]
     default = [it.name for it, _g, _r in sorted(usable, key=lambda x: x[2].days_left)[:8]]
-    cand = {it.name for it in item_filter("fc", [it for it, _g, _r in usable])}
+    cand = {it.name for it in item_filter("fc", [it for it, _g, _r in usable], bar=True)}
     options = [it.name for it, _g, _r in usable if it.name in cand or it.name in ss.get("fc_items", default)]    # 이미 고른 품목은 필터에 가려져도 남긴다
     picked = st.multiselect("품목", options, default=[n for n in default if n in options], key="fc_items")
     days = range(0, 15)

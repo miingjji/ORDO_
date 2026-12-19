@@ -244,7 +244,7 @@ def t_day_off(q, ctx, a) -> Reply:
     import team_plan
     who, d = find_person(q, _staff_names()), read_day(q, ctx.today)
     if not who or not d:
-        return Reply("누가 며칠에 쉬는지 함께 적어 주세요. 예: 정하늘 12/24 쉬어도 돼?", [])
+        return Reply("누가 며칠에 쉬는지 함께 적어 주세요. 예: 권민지 12/24 쉬어도 돼?", [])
     if d > sa._foh_rows()["date"].max():
         return Reply(f"{when(d)} 스케줄이 아직 없어 판단할 수 없어요.", ["근무 스케줄"])
     dec = sa.evaluate_request(who, d, "휴무", adjust=store_db.adjustments(), unavailable=store_db.unavailable(d) | team_plan.trainees())

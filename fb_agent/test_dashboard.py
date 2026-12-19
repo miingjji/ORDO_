@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 from agent import AgentContext, answer
 TOPIC_BASE_ORDER = ["지금 발주해야 할 품목은?", "재고 현황 요약", "발주 입고 일정 알려줘"]
-from calendar_data import (GROUP_LIMIT, Event, build_events, cell_width, chars_per_line, derived_events, max_cell_events,
+from calendar_data import (GROUP_LIMIT, Event, Planned, build_events, merge_plan, cell_width, chars_per_line, derived_events, max_cell_events,
                            new_event, row_height, visible_events)
 from data import DEFAULT_CALENDAR, ITEMS
 from errors import InvalidInputError
@@ -49,6 +49,29 @@ class Events(unittest.TestCase):
 
 def rec(item, supplier, order, arrival, status="URGENT", packs=2):
     return Recommendation(item, supplier, status, 1.0, order, order, arrival, packs, 0, "메시지")
+
+
+class PlannedOrders(unittest.TestCase):
+    """자료가 끝난 뒤의 날은 발주일 예측으로 채운다."""
+
+    def plan(self, offset, item="가", lead=2):
+        d = THU + timedelta(days=offset)
+        return Planned(d, d + timedelta(days=lead), item, "A사", "3팩")
+
+    def test_past_days_stay_and_today_is_left_to_the_recommendation(self):
+        kept = merge_plan([self.plan(-3), self.plan(0), self.plan(4)], [], THU)
+        self.assertEqual([(p.order_date - THU).days for p in kept], [-3, 4])
+
+    def test_future_order_already_covered_by_a_recommendation_is_not_counted_twice(self):
+        recs = [rec("가", "A사", THU, THU + timedelta(days=3))]
+        kept = merge_plan([self.plan(2), self.plan(2, "나"), self.plan(5)], recs, THU)
+        self.assertEqual([(p.item, (p.order_date - THU).days) for p in kept], [("나", 2), ("가", 5)])
+
+    def test_one_line_per_day_and_kind_marked_as_forecast(self):
+        by = build_events([], [], CAL, THU - timedelta(days=3), THU, [self.plan(-3), self.plan(-3, "나")])
+        self.assertEqual([e.title for e in by[THU - timedelta(days=3)]], ["예상 발주 2개 품목"])
+        self.assertEqual([e.title for e in by[THU - timedelta(days=1)]], ["예상 입고 2개 품목"])
+        self.assertTrue(by[THU - timedelta(days=1)][0].forecast)
 
 
 class GroupedOrderEvents(unittest.TestCase):

@@ -18,7 +18,7 @@ from agent_panel import render_chat
 from calendar_data import ORDER_STATUSES
 from insights import build_alerts
 from menu import Leaf
-from state import get_calendar, get_recs, get_store, get_today
+from state import get_calendar, get_plan, get_recs, get_store, get_today
 from unit_info import qty_for
 from views import register
 from views.common import won_short
@@ -63,17 +63,17 @@ def task_rows(today: date, recs: list, waiting: list[dict], alerts: list) -> lis
     return rows
 
 
-def week_days(today: date, recs: list, is_open) -> list[dict]:
-    """오늘이 든 주(월~일) 7일: 날마다 발주·입고 건수, 휴무 여부."""
+def week_days(today: date, recs: list, is_open, plan: list = ()) -> list[dict]:
+    """오늘이 든 주(월~일) 7일: 날마다 발주·입고 건수, 휴무 여부. 건수는 지금 추천 + 발주 예측(plan)."""
     start = today - timedelta(days=today.weekday())
     days = []
     for i in range(7):
         d = start + timedelta(days=i)
         due = [r for r in recs if r.status in ORDER_STATUSES
                and (r.order_date == d or (d == today and r.status in ("URGENT", "ORDER_NOW")))]   # 오늘은 기한 지난 급한 발주도 센다 (할 일 목록과 같은 기준)
-        days.append({"day": d, "open": is_open(d), "today": d == today, "order": len(due),
+        days.append({"day": d, "open": is_open(d), "today": d == today, "order": len(due) + sum(p.order_date == d for p in plan),
                      "urgent": sum(r.status == "URGENT" for r in due),
-                     "recv": sum(r.status in ORDER_STATUSES and r.arrival_date == d for r in recs)})
+                     "recv": sum(r.status in ORDER_STATUSES and r.arrival_date == d for r in recs) + sum(p.arrival_date == d for p in plan)})
     return days
 
 
@@ -183,10 +183,10 @@ def _tasks_panel(rows: list[Task]):
 
 
 # ---------------- 이번 주 + 에이전트 ----------------
-def _week_panel(days: list[dict]):
+def _week_panel(days: list[dict], forecast: bool = False):
     with st.container(key="panel-week", border=False):
         with st.container(horizontal=True, vertical_alignment="center", key="head-week"):
-            st.html(f'<h4>이번 주<span class="head-count">{days[0]["day"]:%m/%d}–{days[-1]["day"]:%m/%d}</span></h4>', width="content")
+            st.html(f'<h4>이번 주<span class="head-count">{days[0]["day"]:%m/%d}–{days[-1]["day"]:%m/%d}{" · 예측 포함" if forecast else ""}</span></h4>', width="content")
             st.space("stretch")
             st.button("달력 보기 ›", key="home_cal", type="tertiary", on_click=_open, args=("home-dashboard",))
         cells = []
@@ -222,5 +222,6 @@ def start(leaf: Leaf):
     with left:
         _tasks_panel(task_rows(today, recs, waiting, alerts))
     with right:
-        _week_panel(week_days(today, recs, cal.is_open))
+        plan = get_plan(recs)
+        _week_panel(week_days(today, recs, cal.is_open, plan), bool(plan))
         _agent_panel()

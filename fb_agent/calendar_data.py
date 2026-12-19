@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from errors import InvalidInputError
 from models import StoreCalendar
 from reorder import Recommendation
+from unit_info import qty_for
 
 # 분류 -> (라벨, 배지 색, 아이콘)
 CATEGORIES = {     # 색은 쓰지 않고(회색) 아이콘으로 구분한다 — 색은 '문제'에만 (2026-12-12 디자인 기준)
@@ -26,6 +27,7 @@ class Event:
     category: str
     detail: str = ""
     id: str = ""          # 수동 일정만 값이 있음 (삭제 가능)
+    forecast: bool = False          # 모델이 예측한 일정 (실제 기록도, 지금 재고로 낸 추천도 아님)
 
     @property
     def deletable(self) -> bool:
@@ -39,6 +41,43 @@ def new_event(day: date, category: str, title: str, detail: str = "") -> Event:
     if not title or not title.strip():
         raise InvalidInputError("제목을 입력해 주세요.")
     return Event(day, title.strip(), category, (detail or "").strip(), id=uuid4().hex[:8])
+
+
+@dataclass(frozen=True)
+class Planned:
+    """발주일 예측 한 건 (stock_sim.month_plan)."""
+    order_date: date
+    arrival_date: date
+    item: str
+    supplier: str
+    qty: str          # 발주단위로 적은 수량
+
+
+def merge_plan(plan: list[Planned], recs: list[Recommendation], today: date) -> list[Planned]:
+    """달력에 보일 발주 예측만 남긴다. 지난 날은 그대로, 오늘 발주는 지금 재고로 낸 추천(recs)이 대신하고,
+    앞으로의 발주는 추천이 이미 있는 품목이면 그 추천 물량이 들어온 뒤의 것만 남겨 같은 발주를 두 번 세지 않는다."""
+    until: dict[str, date] = {}
+    for r in recs:
+        if r.status in ORDER_STATUSES and r.arrival_date:
+            until[r.item] = r.arrival_date
+    return [p for p in plan if p.order_date < today or (p.order_date > today and p.order_date > until.get(p.item, today))]
+
+
+def planned_events(plan: list[Planned], start: date, end: date) -> list[Event]:
+    """발주 예측을 날짜마다 발주 한 줄·입고 한 줄로 (품목이 하루 수십 개라 개수로 묶는다)."""
+    out = []
+    for kind, attr in (("발주", "order_date"), ("입고", "arrival_date")):
+        days: dict[date, list[Planned]] = {}
+        for p in plan:
+            if start <= getattr(p, attr) <= end:
+                days.setdefault(getattr(p, attr), []).append(p)
+        for d, ps in days.items():
+            by: dict[str, int] = {}
+            for p in ps:
+                by[p.supplier] = by.get(p.supplier, 0) + 1
+            detail = ", ".join(f"{s} {n}개" for s, n in sorted(by.items(), key=lambda x: (-x[1], x[0])))
+            out.append(Event(d, f"예상 {kind} {len(ps)}개 품목", "order", detail, forecast=True))
+    return out
 
 
 GROUP_LIMIT = 3          # 같은 업체·같은 날짜의 발주(입고)가 이 개수를 넘으면 한 줄로 묶음 (품목이 수백 개여도 달력이 읽히도록)
@@ -59,7 +98,7 @@ def derived_events(recs: list[Recommendation], cal: StoreCalendar, start: date, 
     for (kind, day, supplier), rs in groups.items():
         if len(rs) <= GROUP_LIMIT:
             for r in rs:
-                out.append(Event(day, f"발주 {r.item} {r.order_packs}PK", "order", f"{r.supplier} · {r.message}") if kind == "발주"
+                out.append(Event(day, f"발주 {r.item} {qty_for(r.item, r.order_packs)}", "order", f"{r.supplier} · {r.message}") if kind == "발주"
                            else Event(day, f"입고 {r.item}", "order", f"{r.supplier} 입고 예정"))
         else:
             names = ", ".join(r.item for r in rs[:GROUP_NAMES]) + (f" 외 {len(rs) - GROUP_NAMES}개" if len(rs) > GROUP_NAMES else "")
@@ -73,15 +112,15 @@ def derived_events(recs: list[Recommendation], cal: StoreCalendar, start: date, 
 
 
 def build_events(custom: list[Event], recs: list[Recommendation], cal: StoreCalendar,
-                 start: date, end: date) -> dict[date, list[Event]]:
-    """기간 내 모든 일정 -> {날짜: [일정...]} (분류 순서대로 정렬)."""
+                 start: date, end: date, plan: list[Planned] = ()) -> dict[date, list[Event]]:
+    """기간 내 모든 일정 -> {날짜: [일정...]} (분류 순서대로 정렬). plan 은 merge_plan 을 거친 발주 예측."""
     order = list(CATEGORIES)
     by_day: dict[date, list[Event]] = {}
-    for e in [*custom, *derived_events(recs, cal, start, end)]:
+    for e in [*custom, *derived_events(recs, cal, start, end), *planned_events(plan, start, end)]:
         if start <= e.day <= end:
             by_day.setdefault(e.day, []).append(e)
     for evs in by_day.values():
-        evs.sort(key=lambda e: (order.index(e.category) if e.category in order else 99, e.title))
+        evs.sort(key=lambda e: (order.index(e.category) if e.category in order else 99, e.forecast, e.title))
     return by_day
 
 
@@ -114,10 +153,10 @@ def visible_events(shown: list, limit: int) -> tuple[list, int]:
     return shown[:limit - 1], len(shown) - (limit - 1)
 
 
-def row_height(days: list[tuple[list, int, bool]], cpl: int) -> int:
-    """한 주(행)의 셀 높이. days = [(표시할 일정, 숨긴 개수, 휴무 여부), ...] 중 가장 큰 칸에 맞춤."""
+def row_height(days: list[tuple[list, int, bool]], cpl: int, extra: bool = False) -> int:
+    """한 주(행)의 셀 높이. days = [(표시할 일정, 숨긴 개수, 휴무 여부), ...] 중 가장 큰 칸에 맞춤. extra: 매출 한 줄이 더 있다."""
     best = 0
     for kept, hidden, closed in days:
         lines = sum(max(1, -(-len(e.title) // cpl)) for e in kept) + (1 if hidden else 0) + (1 if closed else 0)
         best = max(best, ROW_BASE + lines * LINE_PX + len(kept) * EVENT_GAP if lines else ROW_MIN)
-    return max(ROW_MIN, min(ROW_MAX, best))
+    return max(ROW_MIN, min(ROW_MAX, best)) + (LINE_PX + EVENT_GAP if extra else 0)

@@ -190,3 +190,13 @@ def sim_order_plan(day: date, days: int = 14, root: Path | None = None) -> pd.Da
     path = cand[-1][1]
     t = _read_plan(str(path), path.stat().st_mtime)
     return t[(t["발주일"] >= day) & (t["발주일"] < day + timedelta(days=days))].reset_index(drop=True)
+
+
+def month_plan(day: date, root: Path | None = None) -> tuple[pd.DataFrame | None, date | None]:
+    """(가장 최근 월말 실사 다음 날부터의 발주일 예측 전체, 실사일). day 이전의 날도 들어 있다 — 달력이 자료가 끝난 뒤의 지난 날을 채울 때 쓴다.
+    실사일이 day 이후이면(그 기간은 실제 자료가 있다) (None, None)."""
+    origins = [(o, d / "발주일_예측.csv") for o, d in _origins(root or FORECAST_DIR) if (d / "발주일_예측.csv").exists()]
+    if not origins or origins[-1][0] >= day:
+        return None, None
+    o, path = origins[-1]
+    return _read_plan(str(path), path.stat().st_mtime), o

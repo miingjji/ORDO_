@@ -6,7 +6,8 @@ import streamlit as st
 import store_calendar
 from config import default_today
 from data import DEFAULT_CALENDAR, ITEMS
-from insights import build_table, master_stock_g, recommendations, sim_on_order, sim_stock, sim_stock_note, stock_from_table
+from calendar_data import Planned, merge_plan
+from insights import build_table, master_stock_g, order_forecast, recommendations, sim_on_order, sim_stock, sim_stock_note, stock_from_table
 from menu import STORES
 from models import StoreCalendar
 from viewport import is_mobile, viewport
@@ -115,6 +116,11 @@ def get_calendar() -> StoreCalendar:
 def get_recs():
     """재고 화면을 아직 열지 않았다면 예시 재고로 계산."""
     return recommendations(position_g(), get_today(), get_calendar())
+
+
+def get_plan(recs: list) -> list[Planned]:
+    """달력·이번 주에 보일 발주 예측 (지금 추천과 겹치는 것은 뺀 것)."""
+    return merge_plan(order_forecast(get_today())[0], recs, get_today())
 
 
 DOCK_MIN_VIEWPORT = 1760        # 자동 모드에서 에이전트를 옆에 고정하는 최소 창 폭

@@ -7,12 +7,12 @@ import streamlit as st
 
 import sales_data as sd
 import style
-from insights import build_alerts
+from insights import build_alerts, order_forecast
 from calendar_data import (CATEGORIES, MANUAL_CATEGORIES, ORDER_STATUSES, Event, build_events, cell_width, chars_per_line,
                            max_cell_events, new_event, row_height, visible_events)
 from errors import InvalidInputError
 from menu import Leaf
-from state import get_calendar, get_recs, get_store, get_today, main_width
+from state import get_calendar, get_plan, get_recs, get_store, get_today, main_width
 from unit_info import qty_for
 from viewport import is_mobile
 from views import register
@@ -78,7 +78,7 @@ def add_event_dialog():
 
 def event_line(e: Event):
     """달력 셀용: 말줄임 없이 줄바꿈되는 '색 점 + 제목'."""
-    st.caption(f":{CATEGORIES[e.category][1]}[●] {e.title}")
+    st.caption(f":gray[○] {e.title}" if e.forecast else f":{CATEGORIES[e.category][1]}[●] {e.title}")
 
 
 def event_cards(evs: list[Event]):
@@ -116,13 +116,20 @@ def item_list(rows: list[str], empty: str):
         st.caption(f"… 외 {len(rows) - LIST_MAX}개")
 
 
-def receiving_panel(recs: list, d: date, today: date):
+def planned_lines(plan: list, d: date, attr: str) -> list[str]:
+    """선택한 날의 발주 예측 줄 (attr: order_date | arrival_date)."""
+    ps = sorted((p for p in plan if getattr(p, attr) == d), key=lambda p: (p.supplier, p.item))
+    return [f":gray-badge[예상] **{p.item}** · {p.supplier} · {p.qty}" for p in ps]
+
+
+def receiving_panel(recs: list, plan: list, d: date, today: date):
     """선택한 날(기본 오늘) 입고 예정 품목."""
     due = sorted((r for r in recs if r.status in ORDER_STATUSES and r.arrival_date == d), key=lambda r: (r.supplier, r.item))
     with st.container(border=True, height=PANEL_HEIGHT):
         st.markdown(f"#### :material/move_to_inbox: {day_label(d, today)} 입고 품목")
-        st.caption(f"{len(due)}개 품목")
-        item_list([f"**{r.item}** · {r.supplier}" for r in due], "이 날 입고 예정인 품목이 없어요.")
+        rows = [f"**{r.item}** · {r.supplier}" for r in due] + planned_lines(plan, d, "arrival_date")
+        st.caption(f"{len(rows)}개 품목")
+        item_list(rows, "이 날 입고 예정인 품목이 없어요.")
         st.divider()
         st.markdown(f"**앞으로 {RECV_AHEAD_DAYS}일 입고 예정**")
         ahead = []
@@ -132,23 +139,27 @@ def receiving_panel(recs: list, d: date, today: date):
             for r in recs:
                 if r.status in ORDER_STATUSES and r.arrival_date == day:
                     by_supplier[r.supplier] = by_supplier.get(r.supplier, 0) + 1
+            for p in plan:
+                if p.arrival_date == day:
+                    by_supplier[p.supplier] = by_supplier.get(p.supplier, 0) + 1
             ahead += [f":blue[●] {day:%m/%d}({dow(day)}) {sup} {n}개 품목" for sup, n in sorted(by_supplier.items())]
         item_list(ahead, "예정된 입고가 없어요.")
         st.button("입고 관리로 이동", icon=":material/arrow_forward:", type="tertiary", key="go_recv", on_click=open_page, args=("recv-general",))
 
 
-def order_panel(recs: list, d: date, today: date):
+def order_panel(recs: list, plan: list, d: date, today: date):
     """선택한 날 발주해야 할 품목. 오늘은 이미 기한이 지난 '긴급·지금 발주' 품목도 포함한다."""
     due = [r for r in recs if r.status in ORDER_STATUSES
            and (r.order_date == d or (d == today and r.status in ("URGENT", "ORDER_NOW")))]
     due.sort(key=lambda r: (list(STATUS_BADGE).index(r.status), r.supplier, r.item))
     with st.container(border=True, height=PANEL_HEIGHT):
         st.markdown(f"#### :material/local_shipping: {day_label(d, today)} 발주 품목")
-        st.caption(f"{len(due)}개 품목")
         rows = []
         for r in due:
             label, color = STATUS_BADGE[r.status]
             rows.append(f":{color}-badge[{label}] **{r.item}** · {r.supplier} · {qty_for(r.item, r.order_packs)}")
+        rows += planned_lines(plan, d, "order_date")
+        st.caption(f"{len(rows)}개 품목")
         item_list(rows, "이 날 발주할 품목이 없어요.")
         st.button("자동 발주 추천으로 이동", icon=":material/arrow_forward:", type="tertiary", key="go_po", on_click=open_page, args=("po-auto",))
 
@@ -171,7 +182,7 @@ def issue_panel(d: date, by_day: dict, today: date):
         item_list([f":{CATEGORIES[e.category][1]}[●] {day:%m/%d}({dow(day)}) {e.title}" for day, e in upcoming], "예정된 이슈가 없어요.")
 
 
-def today_tasks(today: date, cal, recs) -> list[dict]:
+def today_tasks(today: date, cal, recs, plan: list = ()) -> list[dict]:
     """오늘 처리할 일 4가지: 발주 · 입고 · 이상징후 · 일정. 각 항목은 건수와 이동할 화면을 가진다."""
     order = [r for r in recs if r.status in ORDER_STATUSES
              and (r.order_date == today or r.status in ("URGENT", "ORDER_NOW"))]
@@ -179,6 +190,7 @@ def today_tasks(today: date, cal, recs) -> list[dict]:
     arriving = {r.item for r in recs if r.status in ORDER_STATUSES and r.arrival_date == today}
     waiting = [po for po in ss.get("purchase_orders", []) if po["상태"] == "입고대기" and po["입고예정"] <= today]
     n_late = sum(po["입고예정"] < today for po in waiting)
+    n_plan = sum(p.arrival_date == today for p in plan)
     alerts = [a for a in build_alerts(get_store(), sd.anchor(today), recs) if a.level != "info"]
     n_high = sum(a.level == "high" for a in alerts)
     evs = [e for e in build_events(ss.events, recs, cal, today, today).get(today, []) if e.category != "closed"]
@@ -186,8 +198,8 @@ def today_tasks(today: date, cal, recs) -> list[dict]:
         dict(icon=":material/local_shipping:", label="오늘 발주", n=len(order), unit="개 품목",
              sub=f"긴급 {n_urgent}개 포함" if n_urgent else "긴급 없음", hot=n_urgent > 0, none="발주할 것 없음", leaf="po-auto", go="발주 추천 보기"),
         dict(icon=":material/move_to_inbox:", label="오늘 입고", n=len(arriving | {po["품목"] for po in waiting}), unit="개 품목",
-             sub=(f"입고 대기 발주서 {len(waiting)}건" + (f" · 지연 {n_late}건" if n_late else "")) if waiting else "입고 대기 발주서 없음",
-             hot=n_late > 0, none="입고 예정 없음", leaf="recv-by-po", go="입고 처리하기"),
+             sub=(f"입고 대기 발주서 {len(waiting)}건" + (f" · 지연 {n_late}건" if n_late else "")) if waiting else "모델이 예측한 입고 · 등록된 발주서 없음" if n_plan else "입고 대기 발주서 없음",
+             hot=n_late > 0, none=f"예상 {n_plan}개 품목" if n_plan else "입고 예정 없음", leaf="recv-by-po", go="입고 처리하기"),
         dict(icon=":material/notifications_active:", label="확인할 이상징후", n=len(alerts), unit="건",
              sub=f"긴급 {n_high}건 포함" if n_high else "긴급 없음", hot=n_high > 0, none="이상 없음", leaf="ai-alerts", go="알림 보기"),
         dict(icon=":material/event:", label="오늘 일정", n=len(evs), unit="건",
@@ -195,10 +207,10 @@ def today_tasks(today: date, cal, recs) -> list[dict]:
     ]
 
 
-def task_cards(today: date, cal, recs):
+def task_cards(today: date, cal, recs, plan: list = ()):
     st.subheader("오늘 할 일", width="content")
     with st.container(horizontal=True):
-        for i, t in enumerate(today_tasks(today, cal, recs)):
+        for i, t in enumerate(today_tasks(today, cal, recs, plan)):
             with st.container(border=True, key=f"task-{i}", width="stretch"):
                 st.markdown(f"{t['icon']} **{t['label']}**")
                 if t["n"]:
@@ -226,7 +238,10 @@ def kpi_basis(today: date, cal) -> dict:
 def summary_cards(today: date, cal):
     k = kpi_basis(today, cal)
     now, ref = k["now"], k["day"]
-    if k["estimate"]:
+    if today > sd.last_date():                    # 실제 자료가 끝난 뒤: 첫 화면과 같은 예측 값
+        from views.start import _forecast_kpis
+        cards = [(label, value, delta) for label, value, delta, *_ in _forecast_kpis(today)]
+    elif k["estimate"]:
         b = k["basis"]
         when = f"{ref:%m-%d} 예상"
         cards = [
@@ -248,12 +263,23 @@ def summary_cards(today: date, cal):
                 st.metric(label, value, delta, delta_color="off", delta_arrow="off")
 
 
-def draw_grid(weeks: list, by_day: dict, today: date, sel: date, month: int | None):
+def day_sales_text(lo: date, hi: date) -> dict:
+    """{날짜: 달력 칸에 적을 매출 한 줄}. 자료가 있는 날은 실제 순매출, 그 뒤는 매출 예측 모델 값."""
+    out = {}
+    if lo <= sd.last_date():
+        out |= {t.date.date(): f"매출 {t.sales / 10000:,.0f}만" for t in sd.daily(lo, min(hi, sd.last_date())).itertuples() if t.sales > 0}
+    if hi > sd.last_date():
+        out |= {t.date.date(): f"예상 매출 {t.sales / 10000:,.0f}만" for t in sd.forecast_daily(hi).itertuples() if t.date.date() >= lo}
+    return out
+
+
+def draw_grid(weeks: list, by_day: dict, today: date, sel: date, month: int | None, sales: dict | None = None):
     """7열 달력 격자. 창 폭에 맞춰 셀 글자 수/표시 일정 수를 정하고, 주(행)마다 필요한 높이만 쓴다.
     month 가 주어지면 그 달이 아닌 날은 빈 칸으로 둔다 (주간 보기는 None)."""
     cw = cell_width(main_width())
     cpl, limit = chars_per_line(cw), max_cell_events(cw)
 
+    sales = sales or {}
     head = st.columns(7, gap="xsmall")
     for i, c in enumerate(head):
         c.markdown(f":red[{DOW[i]}]" if i == 0 else (f":blue[{DOW[i]}]" if i == 6 else DOW[i]))
@@ -267,7 +293,7 @@ def draw_grid(weeks: list, by_day: dict, today: date, sel: date, month: int | No
             shown = [e for e in evs if e.category != "closed"]
             kept, hidden = visible_events(shown, limit)
             plan[d] = (kept, hidden, len(evs) != len(shown))
-        height = row_height(list(plan.values()), cpl)
+        height = row_height(list(plan.values()), cpl, any(d in sales for d in plan))
 
         cols = st.columns(7, gap="xsmall")
         for d, c in zip(wk, cols):
@@ -280,6 +306,8 @@ def draw_grid(weeks: list, by_day: dict, today: date, sel: date, month: int | No
                           type="primary" if d == sel else "tertiary", on_click=select_day, args=(d,))
                 if closed:
                     st.caption(":gray[휴무]")
+                if d in sales:
+                    st.caption(f"**{sales[d]}**")
                 for e in kept:
                     event_line(e)
                 if hidden:
@@ -289,7 +317,8 @@ def draw_grid(weeks: list, by_day: dict, today: date, sel: date, month: int | No
 @register("home.dashboard")
 def dashboard(leaf: Leaf):
     today, cal, recs = get_today(), get_calendar(), get_recs()
-    task_cards(today, cal, recs)
+    plan = get_plan(recs)
+    task_cards(today, cal, recs, plan)
     summary_cards(today, cal)
     sel = ss.sel_day
     expanded = bool(ss.get("cal_expanded", False))
@@ -317,7 +346,7 @@ def dashboard(leaf: Leaf):
     if is_mobile():  # 좁은 화면: 7열 격자 대신 일정이 있는 날만 목록으로
         last = date(m.year, m.month, pycal.monthrange(m.year, m.month)[1])
         lo, hi = min(m, sel), max(last, sel + timedelta(days=UPCOMING_DAYS))
-        by_day = build_events(ss.events, recs, cal, lo, hi)
+        by_day = build_events(ss.events, recs, cal, lo, hi, plan)
         listed = [(d, [e for e in evs if e.category != "closed"]) for d, evs in sorted(by_day.items()) if m <= d <= last]
         listed = [(d, evs) for d, evs in listed if evs]
         if not listed:
@@ -336,15 +365,20 @@ def dashboard(leaf: Leaf):
         else:
             weeks, month = [week], None
         lo, hi = min(weeks[0][0], sel), max(weeks[-1][-1], sel + timedelta(days=UPCOMING_DAYS))
-        by_day = build_events(ss.events, recs, cal, lo, hi)
-        draw_grid(weeks, by_day, today, sel, month)
+        by_day = build_events(ss.events, recs, cal, lo, hi, plan)
+        draw_grid(weeks, by_day, today, sel, month, day_sales_text(weeks[0][0], weeks[-1][-1]))
+
+    if plan:
+        origin = order_forecast(today)[1]
+        st.caption(f"○ 예상은 {origin:%m/%d} 실사 재고에서 출발해 {origin + timedelta(days=1):%m/%d}부터 모델이 날마다 이어서 계산한 값이에요. 실제 발주 기록이 아니에요. "
+                   f"● 는 오늘 재고로 낸 발주 추천이에요. CK처럼 구매청구 이력이 없는 업체는 예상에 들어 있지 않아요.")
 
     # ---- 선택한 날(기본 오늘)의 입고 · 발주 · 매장 이슈를 같은 너비의 3칸으로 ----
     c_recv, c_order, c_issue = st.columns(3, gap="medium")
     with c_recv:
-        receiving_panel(recs, sel, today)
+        receiving_panel(recs, plan, sel, today)
     with c_order:
-        order_panel(recs, sel, today)
+        order_panel(recs, plan, sel, today)
     with c_issue:
         issue_panel(sel, by_day, today)
 

@@ -1,23 +1,28 @@
 """직원 휴대폰 화면 (앱 구조): 아래 탭 = 홈 · 스케줄 · 교육 · 소식 · 채팅 · 신청.
 
-매장에서 밴드로 하던 일을 한곳에 모았다. 공지와 주간 스케줄은 '소식'에 게시글로 올라오고(채팅과 분리),
-근무 신청을 보내면 채팅방에 자동으로 알림이 올라가며 관리자가 승인·반려하면 그 결과도 올라간다.
+매장에서 밴드로 하던 일을 한곳에 모았다. 공지와 주간 스케줄은 '소식'에 게시글로 올라오고, 채팅은 관리자와 1:1 이다.
+근무 신청을 보내면 내 채팅방에 자동으로 올라가며 관리자가 승인·반려하면 그 결과도 올라간다.
 스케줄은 매장이 올리는 단위대로 1주일(월~일)씩 본다. 매출·인건비 같은 관리자 정보는 보여 주지 않는다.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
 from html import escape
 
 import pandas as pd
 import streamlit as st
 
 import guide as G
+import guide_art
 import notice_feed
+import notice_text as N
+import notify
 import staffing_agent as sa
 import store_db
 import team_plan
+from labor import SHIFT_RX, START
 from notice_feed import monday, week_label
 from state import get_store, get_today
 from views import guide as guide_view
+from views.band import TALK_CSS, bubbles
 from views.hr import shift_time
 
 STATUS_CLASS = {store_db.PENDING: "wait", store_db.APPROVED: "ok", store_db.REJECTED: "no", store_db.CANCELED: "off"}
@@ -29,11 +34,22 @@ NAV = {"홈": ":material/home:", "스케줄": ":material/calendar_view_week:", "
 APP_CSS = """
 <style>
 /* 직원 앱: 폭을 휴대폰 한 장으로 묶고, 아래에 탭 막대를 고정한다 */
+.stApp { background: #F2F4F6; }
 [data-testid="stMainBlockContainer"] { max-width: 480px !important; padding: 0.75rem 1rem 6.5rem !important; }
-[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] { gap: 0.65rem; }
+[data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"] { gap: 0.8rem; }
 [data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] { display: none !important; }
-.app-bar .t { font-size: 1.15rem; font-weight: 750; color: #191F28; letter-spacing: -0.01em; }
-.app-bar .s { font-size: 0.82rem; color: #6B7684; margin-top: 0.1rem; }
+.app-bar .t { font-size: 1.2rem; font-weight: 800; color: #191F28; letter-spacing: -0.01em; }
+.app-bar .s { font-size: 0.85rem; color: #6B7684; margin-top: 0.1rem; }
+/* 오늘 카드: 앱을 열면 가장 먼저 보는 것 */
+.hero { position: relative; overflow: hidden; border-radius: 24px; background: #3182F6; color: #fff; padding: 1.4rem 1.3rem 1.3rem; min-height: 11.2rem; box-sizing: border-box; }
+.hero.off { background: #4E5968; }
+.hero .hi { font-size: 1rem; font-weight: 600; } .hero .what { font-size: 1.75rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; margin-top: 0.3rem; max-width: 12.5rem; word-break: keep-all; }
+.hero .when { font-size: 0.95rem; margin-top: 0.6rem; max-width: 13.5rem; line-height: 1.5; }
+.hero .cnt { display: inline-block; background: #fff; color: #1B64DA; font-weight: 750; border-radius: 99px; padding: 0.3rem 0.85rem; margin-top: 0.8rem; font-size: 0.95rem; font-variant-numeric: tabular-nums; } .hero.off .cnt { color: #333D4B; }
+.hero img { position: absolute; right: -0.4rem; bottom: -0.2rem; width: 10rem; }
+/* 알려 줄 것 한 줄 (새 채팅) */
+.st-key-newchat { background: #fff; border-radius: 18px; padding: 0.9rem 1rem; flex-wrap: nowrap !important; box-shadow: 0 0 0 2px #3182F6; }
+.nchat { display: flex; gap: 0.75rem; align-items: center; } .nchat .mi { font-size: 1.6rem; color: #3182F6; } .nchat b { color: #191F28; display: block; } .nchat span.b { color: #4E5968; font-size: 0.9rem; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .st-key-staffnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 999; background: #FFFFFF; border-top: 1px solid #E5E8EB;
   padding: 0.35rem max(0.5rem, calc(50vw - 240px)) calc(0.35rem + env(safe-area-inset-bottom)); }
 .st-key-staffnav [data-testid="stElementContainer"], .st-key-staffnav [data-testid="stLayoutWrapper"], .st-key-staffnav [data-testid="stButtonGroup"],
@@ -47,49 +63,41 @@ APP_CSS = """
 .st-key-staffnav button p { font-size: 0.72rem !important; margin: 0; }
 .st-key-staffnav button[aria-checked="true"] { color: #1B64DA !important; }
 .st-key-staffnav button[aria-checked="true"] p { font-weight: 700; }
-.card { background: #FFFFFF; border: 1px solid #E5E8EB; border-radius: 14px; padding: 1rem 1.05rem; }
+.card { background: #FFFFFF; border-radius: 22px; padding: 1.15rem 1.2rem; }
 .card .lb { font-size: 0.8rem; color: #6B7684; }
 .card .big { font-size: 1.45rem; font-weight: 750; color: #191F28; margin-top: 0.15rem; font-variant-numeric: tabular-nums; }
 .card .sub { font-size: 0.85rem; color: #4E5968; margin-top: 0.15rem; }
 .tag { display: inline-block; font-size: 0.72rem; font-weight: 650; color: #1B64DA; background: #E8F3FF; border-radius: 6px; padding: 0.05rem 0.4rem; margin-left: 0.35rem; vertical-align: 2px; }
 .tag.gray { color: #4E5968; background: #F2F4F6; }
-.sec-t { display: flex; justify-content: space-between; align-items: baseline; font-size: 1rem; font-weight: 700; color: #191F28; margin: 0.6rem 0 -0.35rem; }
+.sec-t { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.12rem; font-weight: 750; color: #191F28; margin: 0.7rem 0.2rem -0.3rem; }
 .sec-t span { font-weight: 500; color: #6B7684; font-size: 0.82rem; }
-/* 오늘 카드 */
-.today { display: flex; gap: 0.9rem; align-items: center; }
-.today .ic { width: 3rem; height: 3rem; border-radius: 12px; display: grid; place-items: center; background: #E8F3FF; color: #1B64DA;
-  font-family: "Material Symbols Rounded"; font-size: 1.7rem; flex: none; }
-.today .ic.off { background: #F2F4F6; color: #8B95A1; }
-.today .hi { font-size: 0.82rem; color: #6B7684; }
-.today .what { font-size: 1.3rem; font-weight: 750; color: #191F28; margin-top: 0.1rem; font-variant-numeric: tabular-nums; }
-.today .when { font-size: 0.85rem; color: #4E5968; margin-top: 0.1rem; }
 /* 1주 띠: 7칸 */
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
-.week .dy { text-align: center; border-radius: 12px; padding: 0.45rem 0 0.5rem; border: 1.5px solid transparent; }
-.week .dy.now { border-color: #3182F6; }
+.week .dy { text-align: center; display: flex; flex-direction: column; align-items: center; border-radius: 12px; padding: 0.45rem 0 0.5rem; border: 1.5px solid transparent; }
+.week .dy.now { background: #E8F3FF; }
 .week .dw { font-size: 0.72rem; color: #8B95A1; }
 .week .dw.we { color: #1B64DA; }
-.week .dn { font-size: 1rem; font-weight: 700; color: #191F28; margin: 0.05rem 0 0.3rem; font-variant-numeric: tabular-nums; }
-.week .cd { display: block; margin: 0 0.1rem; overflow: hidden; white-space: nowrap; font-size: 0.64rem; font-weight: 700; border-radius: 6px; padding: 0.2rem 0.15rem; line-height: 1.1; }
+.week .dy .dn { display: block; width: 100%; text-align: center; font-size: 1.15rem; font-weight: 750; color: #191F28; margin: 0.1rem 0 0.35rem; font-variant-numeric: tabular-nums; }
+.week .cd { display: block; width: calc(100% - 0.2rem); box-sizing: border-box; text-align: center; overflow: hidden; white-space: nowrap; font-size: 0.78rem; font-weight: 700; border-radius: 8px; padding: 0.28rem 0; line-height: 1.1; }
 .week .cd.w { background: #3182F6; color: #FFFFFF; }
 .week .cd.e { background: #E8F3FF; color: #1B64DA; }
 .week .cd.o { background: #F2F4F6; color: #B0B8C1; font-weight: 500; }
 .week .cd.n { color: #D1D6DB; }
 .legend { display: flex; gap: 0.8rem; font-size: 0.74rem; color: #6B7684; margin-top: 0.6rem; }
 .legend i { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 3px; margin-right: 0.25rem; vertical-align: -1px; }
-/* 내 근무 목록 */
-.shift-row { display: grid; grid-template-columns: 4.2rem 1fr auto; align-items: center; padding: 0.6rem 0; border-bottom: 1px solid #F2F4F6; font-variant-numeric: tabular-nums; }
-.shift-row:last-child { border-bottom: 0; padding-bottom: 0; }
-.shift-row:first-child { padding-top: 0; }
-.shift-row .d { color: #4E5968; font-size: 0.88rem; }
-.shift-row .c { font-weight: 700; color: #191F28; }
-.shift-row .c.edu { color: #1B64DA; }
-.shift-row .h { color: #6B7684; font-size: 0.8rem; }
+/* 내 근무 목록: 날짜 | 시간 막대 */
+.sh { display: grid; grid-template-columns: 3.1rem 1fr; gap: 0.9rem; align-items: center; padding: 0.85rem 0; border-bottom: 1px solid #F2F4F6; }
+.sh:last-child { border-bottom: 0; padding-bottom: 0; } .sh:first-child { padding-top: 0; }
+.sh .d { text-align: center; } .sh .d b { display: block; font-size: 1.35rem; font-weight: 750; color: #191F28; line-height: 1.2; font-variant-numeric: tabular-nums; } .sh .d span { font-size: 0.8rem; color: #6B7684; }
+.sh.now .d { background: #3182F6; border-radius: 14px; padding: 0.35rem 0; } .sh.now .d b, .sh.now .d span { color: #fff; }
+.sh .h { display: flex; justify-content: space-between; gap: 0.5rem; font-weight: 700; color: #191F28; font-variant-numeric: tabular-nums; } .sh .h span { color: #6B7684; font-weight: 500; font-size: 0.85rem; white-space: nowrap; }
+.sh .tl { height: 0.55rem; border-radius: 99px; background: #F2F4F6; margin-top: 0.5rem; position: relative; } .sh .tl i { position: absolute; top: 0; bottom: 0; border-radius: 99px; background: #3182F6; } .sh .tl.e i { background: #90C2FF; }
 /* 게시글 */
 .post .who { display: flex; gap: 0.6rem; align-items: center; }
 .av { width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; flex: none;
   background: #E8F3FF; color: #1B64DA; }
 .av.o { background: #3182F6; color: #FFFFFF; font-size: 0.75rem; letter-spacing: 0.02em; }
+.av.o.mi { font-size: 1.3rem; font-weight: 400; }
 .av.g { background: #F2F4F6; color: #4E5968; }
 .post .nm { font-weight: 650; color: #191F28; font-size: 0.9rem; }
 .post .tm { font-size: 0.74rem; color: #8B95A1; }
@@ -101,21 +109,19 @@ APP_CSS = """
 .mini:first-child { padding-top: 0; } .mini:last-child { border-bottom: 0; padding-bottom: 0; }
 .mini .ti { font-weight: 650; color: #191F28; font-size: 0.9rem; }
 .mini .tm { font-size: 0.74rem; color: #8B95A1; }
-/* 채팅 */
-.chat { display: flex; flex-direction: column; gap: 0.55rem; }
-.msg { display: flex; gap: 0.45rem; max-width: 86%; }
-.msg .av { width: 2rem; height: 2rem; font-size: 0.8rem; }
-.msg .n { font-size: 0.74rem; color: #6B7684; margin: 0 0 0.15rem 0.2rem; }
-.msg .bb { background: #FFFFFF; border: 1px solid #E5E8EB; border-radius: 4px 14px 14px 14px; padding: 0.5rem 0.75rem; color: #191F28; font-size: 0.92rem; line-height: 1.45; white-space: pre-wrap; }
-.msg .t { font-size: 0.68rem; color: #B0B8C1; margin: 0.15rem 0.2rem 0; }
-.msg.me { align-self: flex-end; }
-.msg.me .bb { background: #3182F6; border-color: #3182F6; color: #FFFFFF; border-radius: 14px 4px 14px 14px; }
-.msg.me .t { text-align: right; }
-.sys { align-self: center; display: flex; gap: 0.35rem; align-items: center; font-size: 0.78rem; color: #4E5968; background: #FFFFFF;
-  border: 1px solid #E5E8EB; border-radius: 999px; padding: 0.3rem 0.8rem; max-width: 94%; }
-.sys .mi { font-family: "Material Symbols Rounded"; font-size: 1rem; color: #3182F6; }
-.sys b { color: #191F28; }
-.day-sep { align-self: center; font-size: 0.72rem; color: #8B95A1; margin: 0.3rem 0; }
+/* 늘 고정되는 안내 */
+.codes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin: 0.9rem 0 0.7rem; } .codes div { background: #F2F4F6; border-radius: 14px; text-align: center; padding: 0.6rem 0; } .codes b { display: block; font-size: 1.3rem; color: #1B64DA; line-height: 1.2; } .codes span { font-size: 0.85rem; color: #4E5968; }
+.codes div.me { background: #3182F6; } .codes div.me b, .codes div.me span { color: #fff; }
+.chk { margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.45rem; } .chk span { background: #E8F3FF; color: #1B64DA; border-radius: 99px; padding: 0.35rem 0.85rem; font-weight: 650; font-size: 0.92rem; margin: 0; }
+.pin-h { display: flex; align-items: center; gap: 0.4rem; font-size: 1.12rem; font-weight: 750; color: #191F28; } .pin-h .mi { color: #3182F6; font-size: 1.35rem; }
+.pin-s { font-weight: 700; color: #191F28; margin-top: 1.1rem; } .pin-b { color: #4E5968; font-size: 0.92rem; line-height: 1.55; }
+/* 채팅: 입력칸과 보내기가 한 몸이고 탭 막대 바로 위에 붙는다 */
+.st-key-chatbar { position: fixed; left: 0; right: 0; bottom: calc(4.1rem + env(safe-area-inset-bottom)); z-index: 998; width: auto !important; background: #fff; padding: 0.6rem max(0.75rem, calc(50vw - 228px)); gap: 0.5rem !important; border-top: 1px solid #F2F4F6; }
+.st-key-chatbar [data-testid="stChatInput"] > div { background: #F2F4F6; border: 0; border-radius: 24px; } .st-key-chatbar textarea { font-size: 16px !important; }
+[data-testid="stMainBlockContainer"]:has(.st-key-chatbar) { padding-bottom: 12rem !important; }
+.st-key-chatpage .talk .bb { background: #fff; } .st-key-chatpage .talk .me .bb { background: #3182F6; }
+.st-key-chatbar button[kind="secondary"], .st-key-chatbar button[kind="primary"] { border-radius: 99px; min-height: 2.8rem; }
+.hello { text-align: center; padding: 1.5rem 0 0.5rem; color: #4E5968; } .hello b { display: block; color: #191F28; font-size: 1.2rem; margin-bottom: 0.2rem; }
 /* 신청 */
 .req { display: flex; justify-content: space-between; align-items: center; padding: 0.65rem 0; border-bottom: 1px solid #F2F4F6; }
 .req:first-child { padding-top: 0; }
@@ -125,25 +131,13 @@ APP_CSS = """
 .req .s { font-size: 0.8rem; font-weight: 700; white-space: nowrap; margin-left: 0.5rem; border-radius: 6px; padding: 0.15rem 0.45rem; }
 .req .s.wait { color: #E8590C; background: #FFF4E6; } .req .s.ok { color: #1B64DA; background: #E8F3FF; }
 .req .s.no { color: #E03131; background: #FFF0F0; } .req .s.off { color: #8B95A1; background: #F2F4F6; }
-/* 같이 일하는 사람 */
-.mates { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.4rem, 1fr)); gap: 0.5rem; }
-.mate { display: flex; gap: 0.45rem; align-items: center; }
-.mate .av { width: 2rem; height: 2rem; font-size: 0.8rem; }
-.mate .nm { font-size: 0.85rem; color: #191F28; font-weight: 600; line-height: 1.2; }
-.mate .cd { font-size: 0.72rem; color: #6B7684; }
-.mate.me .av { background: #3182F6; color: #FFFFFF; }
 /* 교육 카드 */
-.st-key-educard { background: #FFFFFF; border: 1px solid #E5E8EB; border-radius: 14px; padding: 1rem 1.05rem; }
-.edu .lb { font-size: 0.8rem; color: #6B7684; } .edu .big { font-size: 1.45rem; font-weight: 750; color: #191F28; margin-top: 0.15rem; }
-.edu .sub { font-size: 0.85rem; color: #4E5968; }
-.edu .bar { height: 0.45rem; background: #F2F4F6; border-radius: 999px; margin-top: 0.6rem; overflow: hidden; }
-.edu .bar i { display: block; height: 100%; background: #3182F6; border-radius: 999px; }
+.st-key-educard { background: #FFFFFF; border-radius: 22px; padding: 1.1rem 1.2rem; }
+.edu { display: flex; gap: 1rem; align-items: center; } .edu > div { flex: 1; min-width: 0; } .edu img { width: 7rem; height: 5.2rem; object-fit: cover; border-radius: 16px; flex: none; }
+.edu .lb { font-size: 0.85rem; color: #6B7684; } .edu .big { font-size: 1.15rem; font-weight: 750; color: #191F28; line-height: 1.35; }
+.edu .bar { height: 0.5rem; background: #F2F4F6; border-radius: 99px; margin-top: 0.6rem; overflow: hidden; } .edu .bar i { display: block; height: 100%; background: #3182F6; border-radius: 99px; }
 .empty { color: #8B95A1; font-size: 0.88rem; text-align: center; padding: 0.6rem 0; }
 .st-key-wknav button { min-height: 2.2rem; }
-[class*="st-key-mates_"] [data-testid="stElementContainer"], [class*="st-key-mates_"] [data-testid="stButtonGroup"], [class*="st-key-mates_"] [role="radiogroup"] { width: 100% !important; }
-[class*="st-key-mates_"] [role="radiogroup"] { display: grid !important; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.25rem; }
-[class*="st-key-mates_"] button { min-height: 2.4rem; padding: 0 !important; border-radius: 10px !important; }
-[class*="st-key-mates_"] button p { font-size: 0.8rem !important; white-space: nowrap; }
 .st-key-wknav .lbl { text-align: center; font-weight: 700; color: #191F28; font-size: 0.98rem; }
 .st-key-wknav .lbl span { display: block; font-size: 0.74rem; font-weight: 500; color: #6B7684; }
 </style>
@@ -180,7 +174,7 @@ def _my_shift(name: str, day) -> str:
     code, _cls, when = _cell(x)
     what = f"**{code}**" + (f" ({when})" if when else "")
     if x.get("초안", False):
-        return f"그날 내 근무(ORDO 배치안·확정 전): {what}"
+        return f"그날 내 근무(확정 전): {what}"
     return f"그날 내 스케줄: {what}"
 
 
@@ -190,10 +184,24 @@ def render(user: dict, on_logout):
     with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute", key="appbar"):
         st.html(f'<div class="app-bar"><div class="t">ORDO</div><div class="s">{escape(get_store())} · {escape(name)}님</div></div>', width="content")
         st.button("", icon=":material/logout:", on_click=on_logout, type="tertiary", help="로그아웃", key="staff_logout")
+    unread = len(store_db.unread(store_db.STAFF, name))
     with st.container(key="staffnav"):
-        tab = st.segmented_control("메뉴", list(NAV), default="홈", key="staff_nav", label_visibility="collapsed",
+        tab = st.segmented_control("메뉴", list(NAV), default="홈" if "staff_nav" not in st.session_state else None, key="staff_nav", label_visibility="collapsed",
                                    format_func=lambda k: f"{NAV[k]} {k}") or "홈"
+    if unread and tab != "채팅":
+        st.html('<style>.st-key-staffnav button:nth-of-type(5) { position: relative; } .st-key-staffnav button:nth-of-type(5)::after '
+                f'{{ content: "{min(unread, 99)}"; position: absolute; top: 0.15rem; left: calc(50% + 0.35rem); min-width: 1.15rem; height: 1.15rem; padding: 0 0.25rem; box-sizing: border-box; border-radius: 99px; background: #F04452; color: #fff; font-size: 0.7rem; font-weight: 700; display: grid; place-items: center; }}</style>')
     {"홈": _home, "스케줄": _schedule, "교육": guide_view.staff_tab, "소식": _board, "채팅": _chat, "신청": _requests_page}[tab](name)
+    if tab != "채팅":
+        _watch(name, unread)
+
+
+@st.fragment(run_every=6)
+def _watch(name: str, shown: int):
+    """다른 탭을 보는 동안 새 채팅이 오면 화면을 다시 그려 알린다. 문제를 푸는 중에는 건드리지 않는다."""
+    ss = st.session_state
+    if len(store_db.unread(store_db.STAFF, name)) != shown and not any(ss.get(k) for k in ("g_open", "g_daily", "g_review")):
+        st.rerun(scope="app")
 
 
 def _go(tab: str, **state):
@@ -210,11 +218,19 @@ def _initial(n: str) -> str:
 def _avatar(n: str, me: bool = False) -> str:
     if n == "ORDO":
         return '<div class="av o">OD</div>'
+    if "관리자" in n:
+        return '<div class="av o mi">storefront</div>'
     return f'<div class="av{"" if me or "관리자" in n else " g"}">{escape(_initial(n))}</div>'
 
 
 # ---------------- 주간 띠 (홈·스케줄·소식에서 같이 씀) ----------------
 WORKISH = list(team_plan.WORK) + [team_plan.TRAINING]
+
+
+def _start_label(code: str) -> str:
+    """주간 띠에 넣는 출근 시각: A20.5 → 9시, CS → 11:30."""
+    h = _hours(code)
+    return code if h is None else f"{int(h[0])}:30" if h[0] % 1 else f"{int(h[0])}시"
 
 
 def _week_strip(me: pd.DataFrame, ws, today) -> str:
@@ -227,7 +243,7 @@ def _week_strip(me: pd.DataFrame, ws, today) -> str:
         else:
             code, cls, _ = _cell(x.iloc[0])
             css = {"off": "o", "edu": "e"}.get(cls, "w")
-            chip = f'<span class="cd {css}">{escape(code if css != "o" else "휴무")}</span>'
+            chip = f'<span class="cd {css}">{escape(_start_label(code) if css != "o" else "휴무")}</span>'
         cells.append(f'<div class="dy{" now" if d == today else ""}"><div class="dw{" we" if k >= 5 else ""}">{DOW[k]}</div>'
                      f'<div class="dn">{d.day}</div>{chip}</div>')
     return '<div class="week">' + "".join(cells) + "</div>"
@@ -243,52 +259,95 @@ def _week_rows(rows: pd.DataFrame, ws) -> pd.DataFrame:
 
 
 # ---------------- 홈 ----------------
+def _clock(h: float) -> str:
+    """9.5 → '오전 9시 30분'."""
+    half = " 30분" if h % 1 else ""
+    h = int(h)
+    return f"{'오전' if h < 12 else '오후'} {h if h <= 12 else h - 12}시{half}"
+
+
+def _hours(code: str) -> tuple[float, float] | None:
+    m = SHIFT_RX.match(str(code).strip().upper())
+    return (START[m.group(1)] + (0.5 if m.group(2) else 0), float(m.group(3) or 20.5)) if m else None
+
+
+def _countdown(today, start: float, end: float) -> str:
+    """출근·퇴근까지 남은 시간. 화면의 오늘이 실제 오늘이 아니면 적지 않는다."""
+    now = datetime.now(store_db.KST)
+    if now.date() != today:
+        return ""
+    h = now.hour + now.minute / 60
+    left = lambda t: (f"{int(t)}시간 " if t >= 1 else "") + f"{round(t % 1 * 60)}분"
+    return f"출근까지 {left(start - h)}" if h < start else f"퇴근까지 {left(end - h)}" if h < end else "오늘도 수고했어요"
+
+
+def _hero(name: str, me: pd.DataFrame, today):
+    first = name[1:] if len(name) == 3 else name
+    t = me[me["date"] == today]
+    cell = _cell(t.iloc[0]) if len(t) else ("", "off", "")
+    hello = f"{first}님, {today.month}월 {today.day}일 {DOW[today.weekday()]}요일"
+    tag = " · 확정 전" if len(t) and t.iloc[0].get("초안", False) else ""
+    hrs = _hours(cell[0])
+    if cell[1] != "off" and hrs:
+        cnt = _countdown(today, *hrs)
+        what = "지금 근무 중이에요" if cnt.startswith("퇴근") else cnt if cnt.startswith("오늘도") else f"{_clock(hrs[0])} 출근이에요"
+        cnt = "" if cnt == what else cnt
+        st.html(f'<div class="hero"><div class="hi">{escape(hello)}</div><div class="what">{what}</div>'
+                f'<div class="when">{_clock(hrs[0])} ~ {_clock(hrs[1])}<br>근무 코드 {escape(cell[0])}{tag}{"<br>선배와 함께하는 교육 근무" if cell[1] == "edu" else ""}</div>'
+                + (f'<div class="cnt">{cnt}</div>' if cnt else "") + f'<img alt="" src="{guide_art.figure("edu" if cell[1] == "edu" else "work")}"></div>')
+        return
+    nxt = me[(me["date"] > today) & me["종류"].isin(WORKISH)].head(1)
+    if len(nxt):
+        d, h = nxt.iloc[0]["date"], _hours(nxt.iloc[0]["원문"])
+        n = (d - today).days
+        when = f"다음 출근은 {'내일' if n == 1 else f'{n}일 뒤'}<br>{d.month}월 {d.day}일({DOW[d.weekday()]}){' ' + _clock(h[0]) if h else ''}"
+    else:
+        when = "다음 근무가 올라오면 알려 드릴게요"
+    st.html(f'<div class="hero off"><div class="hi">{escape(hello)}</div><div class="what">오늘은 푹 쉬는 날이에요</div><div class="when">{when}</div><img alt="" src="{guide_art.figure("off")}"></div>')
+
+
 def _home(name: str):
     today = get_today()
     rows = _rows()
     me = rows[rows["이름"] == name].sort_values("date")
-    t = me[me["date"] == today]
-    first = name[1:] if len(name) == 3 else name
-    if len(t) and _cell(t.iloc[0])[1] != "off":
-        code, cls, when = _cell(t.iloc[0])
-        ic, what = ("school" if cls == "edu" else "work"), f"오늘 {code} 근무"
-    else:
-        nxt = me[(me["date"] > today) & me["종류"].isin(WORKISH)].head(1)
-        ic, cls = "bedtime", "off"
-        what = "오늘은 쉬는 날이에요"
-        when = (f"다음 근무 {nxt.iloc[0]['date']:%m/%d}({DOW[nxt.iloc[0]['date'].weekday()]}) {_cell(nxt.iloc[0])[0]}" if len(nxt)
-                else "올라온 스케줄에 다음 근무가 아직 없어요")
-    draft = '<span class="tag">배치안</span>' if len(t) and t.iloc[0].get("초안", False) else ""
-    st.html(f'<div class="card today"><div class="ic{" off" if cls == "off" else ""}">{ic}</div><div>'
-            f'<div class="hi">{first}님, {today:%m월 %d일}({DOW[today.weekday()]}){draft}</div>'
-            f'<div class="what">{escape(what)}</div><div class="when">{escape(when)}</div></div></div>')
+    st.html(guide_view.EDU_CSS)
+    _hero(name, me, today)
+
+    new = store_db.unread(store_db.STAFF, name)
+    if new:
+        m = new[-1]
+        with st.container(key="newchat", horizontal=True, vertical_alignment="center"):
+            st.html(f'<div class="nchat"><span class="mi">forum</span><div><b>{escape(m["name"])} 새 채팅 {len(new)}개</b><span class="b">{escape(m["body"])}</span></div></div>', width="stretch")
+            st.button("보기", key="home_chat", type="primary", on_click=_go, args=("채팅",))
+
+    guide_view.daily_card(name, "home_daily", go=_start_daily)
 
     ws = monday(today)
     wk = _week_rows(me, ws)
     on = wk[wk["종류"].isin(WORKISH)]
     st.html(f'<div class="sec-t">이번 주 내 근무<span>{len(on)}일 · {on["근무시간"].sum():g}시간</span></div>')
     st.html('<div class="card">' + _week_strip(me, ws, today) + "</div>")
-    st.button("주간 스케줄 보기", icon=":material/calendar_view_week:", width="stretch", type="tertiary",
-              on_click=_go, args=("스케줄",), kwargs={"staff_ws": ws}, key="home_sched")
+    st.button("시간까지 자세히 보기 ›", width="stretch", type="tertiary", on_click=_go, args=("스케줄",), kwargs={"staff_ws": ws}, key="home_sched")
 
     _edu_card(name)
 
     mine = [r for r in store_db.requests(name=name) if r["status"] == store_db.PENDING]
     if mine:
-        st.html('<div class="sec-t">처리 기다리는 신청<span>' + f"{len(mine)}건</span></div>")
+        st.html('<div class="sec-t">답을 기다리는 신청<span>' + f"{len(mine)}건</span></div>")
         st.html('<div class="card">' + "".join(
             f'<div class="req"><div class="w">{r["day"]:%m/%d}({DOW[r["day"].weekday()]}) {escape(r["kind"])}</div>'
             f'<div class="s wait">대기</div></div>' for r in mine[:3]) + "</div>")
 
-    ns = notice_feed.all_notices(3)
-    st.html('<div class="sec-t">최근 소식</div>')
-    if ns:
-        st.html('<div class="card">' + "".join(
-            f'<div class="mini">{_avatar(n["author"])}<div><div class="ti">{escape(n["title"])}</div>'
-            f'<div class="tm">{escape(n["author"])} · {_when(n)}</div></div></div>' for n in ns) + "</div>")
-        st.button("소식 모두 보기", icon=":material/campaign:", width="stretch", type="tertiary", on_click=_go, args=("소식",), key="home_board")
-    else:
-        st.html('<div class="card"><div class="empty">아직 올라온 소식이 없어요.</div></div>')
+    n = next(iter(notice_feed.all_notices(1)), None)
+    st.html('<div class="sec-t">소식</div>')
+    if n:
+        st.html(f'<div class="card"><div class="mini">{_avatar(n["author"])}<div><div class="ti">{escape(n["title"])}</div><div class="tm">{escape(n["body"].splitlines()[0] if n["body"] else "")}</div></div></div></div>')
+    st.button("근무 코드·준비물까지 보기 ›", width="stretch", type="tertiary", on_click=_go, args=("소식",), key="home_board")
+
+
+def _start_daily():
+    guide_view.open_daily()
+    _go("교육")
 
 
 def _edu_card(name: str):
@@ -300,20 +359,20 @@ def _edu_card(name: str):
     view = G.current(b, stt)
     if view["kind"] == "done":
         return
-    total = sum(len(s.concepts) for s in b.stages)
+    total = len(b.concepts)
     done = sum(1 for v in stt["status"].values() if v in G.PASSED)
-    pct = round(done / total * 100) if total else 0
-    stage = b.stages[min(stt["stage"], len(b.stages) - 1)].name
+    title = guide_view._topic(b, view)[0]
+    st.html('<div class="sec-t">신입 교육<span>' + f"{done}/{total}개</span></div>")
     with st.container(key="educard"):
-        st.html(f'<div class="edu"><div class="lb">신입 교육 · {escape(stage)} 단계</div>'
-                f'<div class="big">{pct}%</div><div class="bar"><i style="width:{pct}%"></i></div>'
-                f'<div class="sub" style="margin-top:.5rem">교육을 마치기 전에는 선배와 함께하는 교육 근무로 배치돼요.</div></div>')
-        st.button("이어서 공부하기", icon=":material/school:", type="primary", width="stretch", on_click=_go, args=("교육",), kwargs={"g_open": True}, key="home_edu")
+        c = view.get("concept")
+        pic = guide_art.picture(c) if c and not view.get("mock") else guide_art.scene("serve")
+        st.html(f'<div class="edu"><img alt="" src="{pic}"><div><div class="lb">다음에 배울 것</div><div class="big">{escape(title)}</div><div class="bar"><i style="width:{round(done / total * 100)}%"></i></div></div></div>')
+        st.button("이어서 배우기", width="stretch", on_click=_go, args=("교육",), kwargs={"g_open": True}, key="home_edu")
 
 
 def _when(n: dict) -> str:
     if n["kind"] == "schedule":
-        return "매출 예측으로 짠 초안" if n.get("draft") else "확정 스케줄"
+        return "확정 전" if n.get("draft") else "확정"
     return str(n["created_at"])[5:16].replace("-", "/")
 
 
@@ -332,7 +391,7 @@ def _schedule(name: str):
     draft = bool(wk["초안"].astype(bool).any()) if len(wk) else False
     with st.container(horizontal=True, vertical_alignment="center", key="wknav"):
         st.button("", icon=":material/chevron_left:", on_click=_shift_ws, args=(-1, lo, hi), disabled=ws <= lo, key="wk_prev", help="지난주")
-        state = "배치안 · 확정 전" if draft else ("이번 주" if ws == monday(today) else "확정 스케줄")
+        state = "확정 전" if draft else ("이번 주" if ws == monday(today) else "확정 스케줄")
         st.html(f'<div class="lbl">{week_label(ws)}<span>{state}</span></div>')
         st.button("", icon=":material/chevron_right:", on_click=_shift_ws, args=(1, lo, hi), disabled=ws >= hi, key="wk_next", help="다음 주")
     me = wk[wk["이름"] == name].sort_values("date")
@@ -340,88 +399,90 @@ def _schedule(name: str):
     st.html(f'<div class="sec-t">내 근무<span>{len(on)}일 · {on["근무시간"].sum():g}시간</span></div>')
     if me.empty:
         st.html('<div class="card"><div class="empty">이 주 스케줄에 내 이름이 없어요.</div></div>')
-    else:
-        body = _week_strip(me, ws, today) + _legend()
-        if len(on):
-            body += '<div style="height:.8rem"></div>' + "".join(
-                f'<div class="shift-row"><div class="d">{x["date"]:%m/%d} {DOW[x["date"].weekday()]}</div>'
-                f'<div class="c {_cell(x)[1]}">{escape(_cell(x)[0])}</div><div class="h">{escape(_cell(x)[2])}</div></div>'
-                for _, x in on.iterrows())
-        st.html('<div class="card">' + body + "</div>")
+        return
+    st.html('<div class="card">' + _week_strip(me, ws, today) + _legend() + "</div>")
+    if len(on):
+        st.html('<div class="card">' + "".join(_shift_line(x, today) for _, x in on.iterrows()) + "</div>")
+    st.button("이 주에 쉬고 싶은 날이 있어요", icon=":material/edit_calendar:", width="stretch", on_click=_go, args=("신청",), key="sched_req",
+              kwargs={"staff_day": max(ws, min(today + timedelta(days=1), ws + timedelta(days=6)))} if ws + timedelta(days=6) >= today and ws <= today + timedelta(days=AHEAD_DAYS - 7) else {})
+    st.caption(N.DEADLINE)
 
-    st.html('<div class="sec-t">같이 일하는 사람</div>')
-    days = [ws + timedelta(days=k) for k in range(7)]
-    default = today if today in days else days[0]
-    with st.container(key=f"mates_{ws:%Y%m%d}"):
-        pick = st.segmented_control("요일", days, default=default, key=f"matesd_{ws:%Y%m%d}", label_visibility="collapsed", width="stretch",
-                                    format_func=lambda d: f"{DOW[d.weekday()]} {d.day}") or default
-    day = wk[(wk["date"] == pick) & wk["종류"].isin(WORKISH)].sort_values("원문")
-    if day.empty:
-        st.html('<div class="card"><div class="empty">이 날은 근무자가 없어요 (휴점일 수 있어요).</div></div>')
-    else:
-        st.html(f'<div class="card"><div class="lb" style="margin-bottom:.6rem">{pick:%m/%d}({DOW[pick.weekday()]}) · {len(day)}명</div><div class="mates">' + "".join(
-            f'<div class="mate{" me" if r["이름"] == name else ""}">{_avatar(r["이름"], r["이름"] == name)}'
-            f'<div><div class="nm">{escape(r["이름"])}</div><div class="cd">{escape(str(r["원문"]))}</div></div></div>'
-            for _, r in day.iterrows()) + "</div></div>")
+
+def _shift_line(x, today) -> str:
+    """근무 하루: 날짜와 시간 막대 (오전 9시~오후 9시)."""
+    code, cls, when = _cell(x)
+    h = _hours(code)
+    bar = f'<div class="tl{" e" if cls == "edu" else ""}"><i style="left:{max(0, (h[0] - 9) / 12 * 100):.0f}%;right:{max(0, (21 - h[1]) / 12 * 100):.0f}%"></i></div>' if h else ""
+    side = "교육" if cls == "edu" else f"{float(x['근무시간']):g}시간"
+    time = f"{_clock(h[0])} ~ {_clock(h[1])}" if h else code
+    return (f'<div class="sh{" now" if x["date"] == today else ""}"><div class="d"><span>{DOW[x["date"].weekday()]}</span><b>{x["date"].day}</b></div>'
+            f'<div><div class="h">{escape(time)}<span>{escape(code)} · {side}</span></div>{bar}</div></div>')
 
 
 # ---------------- 소식 (게시판) ----------------
+def _pinned(mine: set[str]) -> str:
+    """매번 같은 안내: 근무 코드 · 서류 · 준비물. 이번 주 내 근무 코드는 파랗게 표시한다."""
+    codes = "".join(f'<div class="{"me" if c in mine else ""}"><b>{c}</b><span>{h}시</span></div>' for c, h in N.CODES)
+    chips = lambda xs: '<div class="chk">' + "".join(f"<span>{escape(x)}</span>" for x in xs) + "</div>"
+    return (f'<div class="card"><div class="pin-h"><span class="mi">push_pin</span>근무 코드별 출근 시간</div><div class="codes">{codes}</div><div class="pin-b">{N.CODE_NOTE}</div>'
+            f'<div class="pin-s">준비할 서류</div>{chips(N.PAPERS)}<div class="pin-s">준비물품</div>{chips(N.CLOTHES)}<div class="pin-s">신입 직원분들께</div><div class="pin-b">{N.FIRST_DAY}</div></div>')
+
+
 def _board(name: str):
-    ns = notice_feed.all_notices(20)
-    if not ns:
-        st.html('<div class="card"><div class="empty">아직 올라온 소식이 없어요.</div></div>')
-        return
     rows = _rows()
     me_all = rows[rows["이름"] == name]
     today = get_today()
-    for n in ns:
-        tag = '<span class="tag">고정</span>' if n["pinned"] else ('<span class="tag gray">배치안</span>' if n.get("draft") else "")
+    wk = _week_rows(me_all, monday(today))
+    st.html(_pinned({str(c).strip()[:1].upper() for c in wk[wk["종류"].isin(WORKISH)]["원문"]}))
+    for n in notice_feed.all_notices(20):
+        tag = '<span class="tag">고정</span>' if n["pinned"] else ('<span class="tag gray">확정 전</span>' if n.get("draft") else "")
         extra = ""
         if n["kind"] == "schedule":
             me = _week_rows(me_all, n["ws"])
             on = me[me["종류"].isin(WORKISH)]
             extra = _week_strip(me, n["ws"], today) + f'<div class="mine">내 근무 {len(on)}일 · {on["근무시간"].sum():g}시간</div>'
         st.html(f'<div class="card post"><div class="who">{_avatar(n["author"])}<div><div class="nm">{escape(n["author"])}{tag}</div>'
-                f'<div class="tm">{_when(n)}</div></div></div><div class="ti">{escape(n["title"])}</div>'
-                + (f'<div class="bd">{escape(n["body"])}</div>' if n["body"] else "") + extra + "</div>")
+                f'<div class="tm">{escape(n["title"]) if n["kind"] == "schedule" else _when(n)}</div></div></div>'
+                + (f'<div class="ti">{escape(n["title"])}</div>' if n["kind"] != "schedule" else "")
+                + (f'<div class="bd" style="margin-top:.7rem">{escape(n["body"])}</div>' if n["body"] else "") + extra + "</div>")
 
 
-# ---------------- 채팅 ----------------
-def _send(name: str):
-    if store_db.post(name, st.session_state.get("chat_text", "")):
-        st.session_state.chat_text = ""
+# ---------------- 채팅 (관리자와 1:1) ----------------
+FIRST_ASK = ("보건증은 언제까지 내면 되나요?", "첫 출근 날 뭐 챙겨가야 하나요?")
+
+
+def _say(name: str, text: str):
+    store_db.post(name, text)
 
 
 def _chat(name: str):
-    st.html(f'<div class="sec-t">{escape(get_store())} 채팅방<span>공지는 소식에 올라와요</span></div>')
-    _chat_feed(name)
-    with st.container(horizontal=True, vertical_alignment="center"):
-        st.text_input("메시지", key="chat_text", placeholder="메시지 보내기", label_visibility="collapsed", max_chars=300)
-        st.button("", icon=":material/send:", type="primary", on_click=_send, args=(name,), key="chat_send", help="보내기")
-    st.caption("근무 신청은 '신청' 탭에서 보내면 이 방에 자동으로 올라가요.")
+    st.html(TALK_CSS)
+    with st.container(key="chatpage"):
+        st.html(f'<div class="sec-t" style="margin-top:.2rem">{store_db.MANAGER}<span>나와 관리자만 볼 수 있어요</span></div>')
+        _chat_feed(name)
 
 
-@st.fragment(run_every=5)
+@st.fragment(run_every=4)
 def _chat_feed(name: str):
-    rows = store_db.chat()
-    if not rows:
-        st.html('<div class="card"><div class="empty">아직 대화가 없어요. 첫 메시지를 보내 보세요.</div></div>')
-        return
-    out, last_day = [], None
-    for r in rows:
-        day, when = r["created_at"][:10], r["created_at"][11:16]
-        if day != last_day:
-            out.append(f'<div class="day-sep">{int(day[5:7])}월 {int(day[8:10])}일</div>')
-            last_day = day
-        if r["kind"] != "msg":
-            ic = {"request": "edit_calendar", "decision": "task_alt"}.get(r["kind"], "info")
-            out.append(f'<div class="sys"><span class="mi">{ic}</span><span><b>{escape(r["name"])}</b> {escape(r["body"])}</span></div>')
-        elif r["name"] == name:
-            out.append(f'<div class="msg me"><div><div class="bb">{escape(r["body"])}</div><div class="t">{when}</div></div></div>')
-        else:
-            out.append(f'<div class="msg">{_avatar(r["name"])}<div><div class="n">{escape(r["name"])}</div>'
-                       f'<div class="bb">{escape(r["body"])}</div><div class="t">{when}</div></div></div>')
-    st.html('<div class="chat">' + "".join(out) + "</div>")
+    store_db.mark_read(name, store_db.STAFF)
+    rows = store_db.chat(120, name)
+    if rows:
+        st.html(bubbles(rows, store_db.STAFF))
+    else:
+        st.html('<div class="hello"><b>무엇이든 물어보세요</b>스케줄, 준비물, 일하다 궁금한 점 모두 좋아요</div>')
+    with st.container(key="chatbar"):
+        if not rows:
+            for i, q in enumerate(FIRST_ASK):
+                st.button(q, key=f"chat_first_{i}", width="stretch", on_click=_say, args=(name, q))
+        elif rows[-1]["kind"] == "ask":                 # 근무를 부탁받았을 때는 버튼 하나로 답한다
+            with st.container(horizontal=True):
+                st.button("가능해요", key="ask_yes", type="primary", width="stretch", on_click=_say, args=(name, "네, 가능해요"))
+                st.button("어려워요", key="ask_no", width="stretch", on_click=_say, args=(name, "죄송하지만 어려워요"))
+        text = st.chat_input("메시지 보내기", key="staff_chat", max_chars=300)
+        if text:
+            _say(name, text)
+            notify.rerun_part()
+    st.html(f"<script>/* {rows[-1]['id'] if rows else 0} */ (() => {{ const m = document.querySelector('[data-testid=\"stMain\"]'); m && m.scrollTo(0, m.scrollHeight) }})()</script>", unsafe_allow_javascript=True)
 
 
 # ---------------- 신청 ----------------
@@ -446,7 +507,7 @@ def _new_request(name: str):
     note = st.text_input("사유 (선택)", max_chars=100, key="staff_note")
     if st.button("신청 보내기", type="primary", icon=":material/send:", width="stretch", key="staff_send"):
         if store_db.add_request(name, day, kind, cut, note):
-            st.success("신청을 보냈어요. 채팅방에도 올라갔고, 관리자가 승인하기 전에는 확정되지 않아요.")
+            st.success("신청을 보냈어요. 관리자가 승인하면 채팅으로 알려 드려요.")
         else:
             st.warning("그 날짜에는 이미 대기 중이거나 승인된 신청이 있어요.")
 

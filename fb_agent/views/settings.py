@@ -113,7 +113,7 @@ def account(leaf: Leaf):
     with st.container(border=True):
         if user:
             st.markdown(f"**{user['name']}**")
-            st.caption(user["email"] or "데모 사용자")
+            st.caption(user["email"] or "관리자 계정")
             st.caption(f"선택한 매장: {get_store()}")
             st.button("로그아웃", icon=":material/logout:", on_click=logout)
         else:

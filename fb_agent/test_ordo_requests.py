@@ -110,8 +110,7 @@ class AppFlowTest(TempDB):
         self.assertEqual(store_db.chat()[-1]["kind"], "request")        # 채팅방에 신청 알림이 올라간다
         staff.session_state["staff_nav"] = "채팅"
         staff.run()
-        staff.text_input(key="chat_text").input("내일 대타 가능해요")
-        staff.button(key="chat_send").click().run()
+        staff.chat_input(key="staff_chat").set_value("내일 대타 가능해요").run()
         self.assertEqual(store_db.chat()[-1]["body"], "내일 대타 가능해요")
 
         admin = AppTest.from_string(ADMIN, default_timeout=120).run()

@@ -23,6 +23,7 @@ from models import fmt_amount
 from order_units import UNIT_SHORT, WHOLE_UNITS, packs_for
 from reorder import fmt_date, is_order_day, order_days, recommend, safety_stock
 from style import DANGER, WARN
+from ops_agent import covered_items
 from state import get_calendar, get_store, get_today, inv_state, on_order_g, position_g, stock_note, stock_note_short
 from unit_info import display_unit, qty_for, qty_of, stock_of, unit_name, units_of
 from views import register
@@ -234,6 +235,17 @@ def open_req_list():
     req_list_dialog()
 
 
+def _list_links(waiting: bool):
+    """청구 목록 창에서 다음 화면으로 바로 넘어가는 버튼."""
+    with st.container(horizontal=True, key="reqlinks"):
+        target = "po-request-detail" if st.button("청구 확인하러 가기", key="rl_detail", icon=":material/receipt_long:") else None
+        if waiting and st.button("입고 처리로 가기", key="rl_recv", icon=":material/local_shipping:"):
+            target = "recv-by-po"
+    if target:                              # 창 안의 버튼은 창만 다시 그리므로 화면 전체를 다시 그려 옮겨 간다
+        ss.nav_target = target
+        st.rerun()
+
+
 @st.dialog("청구 목록", width="large")
 def req_list_dialog():
     """업체별 청구 목록. 지금 발주할 건만 골라 전환한다 (전환 전에 같은 창 안에서 한 번 더 확인)."""
@@ -243,6 +255,7 @@ def req_list_dialog():
     if not reqs:
         st.caption("등록된 구매청구가 없어요.")
         return
+    _list_links(any(p["상태"] == "입고대기" for p in ss.purchase_orders))
     st.caption("지금 발주할 청구만 체크한 뒤 아래 '선택 발주 전환'을 누르세요. 체크하지 않은 청구는 그대로 남아요.")
     for sup in dict.fromkeys(r["거래처"] for r in reversed(reqs)):
         mine = [r for r in reversed(reqs) if r["거래처"] == sup]
@@ -588,7 +601,9 @@ def po_auto(leaf: Leaf):
         status_badges(n)
     if hidden:
         st.caption(f":material/visibility_off: 활동 있는 품목 {len(results)}개만 보고 있어요. 숨긴 품목 {hidden}개는 최근 {activity.DORMANT_DAYS}일 입고·청구가 없고 발주도 필요 없는 품목이에요.")
-    todo = [(it, g, r) for it, g, r in results if r.status in ACTION]
+    done = covered_items(ss.purchase_requests, ss.purchase_orders)          # 이미 청구·발주한 품목은 다시 권하지 않는다
+    ordered = sorted(it.name for it, _, r in results if r.status in ACTION and it.name in done)
+    todo = [(it, g, r) for it, g, r in results if r.status in ACTION and it.name not in done]
     c_head, c_bulk = st.columns([6, 3], vertical_alignment="center")
     c_head.subheader(f"우선 처리 ({len(todo)}개)")
     if todo:
@@ -596,6 +611,8 @@ def po_auto(leaf: Leaf):
                       help="우선 처리 품목을 한 번에 구매청구로 만듭니다. 이미 청구한 품목은 건너뜁니다.")
     else:
         st.success("지금 발주할 품목이 없습니다.", icon=":material/check_circle:")
+    if ordered:
+        st.caption(f":material/check_circle: 이미 청구했거나 발주한 {len(ordered)}개는 뺐어요: {', '.join(ordered[:5])}{' 외' if len(ordered) > 5 else ''}")
     for it, g, r in todo[:MAX_CARDS]:
         rec_row(it, g, r)
     if len(todo) > MAX_CARDS:

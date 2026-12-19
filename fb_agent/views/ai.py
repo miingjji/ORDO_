@@ -1,10 +1,15 @@
 """ORDO 에이전트: 작업공간 · 운영 요약 · 이상징후 · Q&A 대화창."""
 from datetime import timedelta
+from html import escape
 
 import streamlit as st
 
+import agent_run
+import notify
+import ops_agent as oa
 import sales_data as sd
-from agent import QUICK_QUESTIONS, TOPIC_QUESTIONS
+import store_db
+from agent import TOPIC_QUESTIONS
 from agent_context import build_context
 from agent_panel import render_chat
 from insights import build_alerts
@@ -79,50 +84,93 @@ def chat(leaf: Leaf):
 
 
 # ---------------- 에이전트 작업공간 ----------------
-TOPICS = {
-    "전체": QUICK_QUESTIONS,
-    "발주·재고": TOPIC_QUESTIONS["발주 추천"],
-    "리드타임": TOPIC_QUESTIONS["리드타임 조회"],
-    "인력·스케줄": TOPIC_QUESTIONS["스케줄 조정 문의"],
-    "매출·일정": ["오늘 매출 알려줘", "이번 주 일정 알려줘", "휴무일 언제야?", "인력·매출 이슈 있어?"],
-}
+def _goto(leaf_id: str):
+    st.session_state.nav_target = leaf_id
 
 
-def _ask(q: str):
-    st.session_state.agent_pending = q
+def goal_strip(found: list, key: str = "goals"):
+    """목표 다섯 개와 지금 상태."""
+    state = oa.goal_state(found)
+    cells = []
+    for g, name in oa.GOALS.items():
+        s = state[g]
+        text, cls = ((f"결정할 일 {s['todo']}건", "hot" if s["urgent"] else "ask") if s["todo"] else (f"진행 중 {s['auto']}건", "run") if s["auto"]
+                     else (f"알림 {s['info']}건", "run") if s["info"] else ("이상 없음", ""))
+        cells.append(f'<div class="goal {cls}"><span class="mi">{oa.ICONS[g]}</span><div><div class="g">{name}</div><div class="s">{text}</div></div></div>')
+    st.html('<div class="goals">' + "".join(cells) + "</div>")
+
+
+def plan_card(p, key: str, full: bool = True):
+    """에이전트가 준비한 일 하나: 결론 → 살펴본 값 → 비교한 선택지 → 승인하면 하는 일."""
+    tone = "hot" if p.urgent and p.action else "run" if p.auto else ""
+    with st.container(key=f"plan-{key}"):
+        tag = "급함" if tone == "hot" else "스스로 진행" if p.auto else "승인 필요" if p.action else "알림"
+        st.html(f'<div class="plan {tone}"><span class="mi">{oa.ICONS[p.goal]}</span><div><div class="pt">{escape(p.title)}<span class="ptag">{tag}</span></div>'
+                f'<div class="pw">{escape(p.why)}</div></div></div>')
+        if p.payload.get("reply") and p.action:
+            st.text_area("보낼 글", value=p.payload["reply"], key=f"draft_{p.key}", label_visibility="collapsed", height=80)
+        if full and (p.seen or p.options or p.steps):
+            with st.expander("왜 이렇게 골랐나요?", expanded=False):
+                html = ""
+                if p.seen:
+                    html += '<div class="ph">살펴본 것</div><ul>' + "".join(f"<li>{escape(x)}</li>" for x in p.seen) + "</ul>"
+                if p.options:
+                    html += '<div class="ph">비교한 선택지</div>' + "".join(
+                        f'<div class="opt{" on" if o.picked else ""}"><span class="mi">{"check_circle" if o.picked else "radio_button_unchecked"}</span><div><b>{escape(o.name)}</b><br>{escape(o.why)}</div></div>'
+                        for o in p.options)
+                if p.steps:
+                    html += '<div class="ph">승인하면</div><ol>' + "".join(f"<li>{escape(x)}</li>" for x in p.steps) + "</ol>"
+                st.html(f'<div class="planbody">{html}</div>')
+                if p.goal == "stock":
+                    st.dataframe([{"품목": i["item"], "수량": i["qty"], "입고 예정": oa.when(i["arrival"]) if i["arrival"] else "-"} for i in p.payload["items"]], hide_index=True, width="stretch")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            if p.action:
+                st.button(p.action, key=f"ok_{key}", type="primary", icon=":material/check:", on_click=agent_run.approve, args=(p.key,))
+            if p.leaf:
+                st.button("직접 보기", key=f"see_{key}", on_click=_goto, args=(p.leaf,))
+            if p.action or not p.auto:
+                st.button("나중에", key=f"no_{key}", type="tertiary", on_click=agent_run.snooze, args=(p.key,))
+
+
+def order_text_box():
+    """방금 승인한 발주의 거래처 문구 (복사용)."""
+    if st.session_state.get("agent_order_text"):
+        sup, text = st.session_state.agent_order_text
+        with st.expander(f"{sup}에 보낼 발주 문구", expanded=True, icon=":material/content_copy:"):
+            st.code(text, language=None, wrap_lines=True)
 
 
 @register("ai.workspace")
 def workspace(leaf: Leaf):
-    """에이전트 전용 화면: 왼쪽 주제·자주 묻는 질문·확인할 이상징후 | 가운데 대화 | 오른쪽 이번 주 운영 요약."""
-    brief = weekly_brief()
-    left, center, right = st.columns([1.15, 2.9, 1.45], gap="small")
-
-    with left, st.container(key="panel-topics"):
-        with st.container(key="head-topics"):
-            st.html("<h4>주제</h4>")
-        topic = st.radio("주제", list(TOPICS), key="ws_topic", label_visibility="collapsed")
-        st.html('<div class="side-label">자주 묻는 질문</div>')
-        for i, q in enumerate(TOPICS[topic]):
-            st.button(q, key=f"ws_q_{i}", type="tertiary", width="stretch", on_click=_ask, args=(q,))
-
-    with center, st.container(key="panel-chat"):
-        with st.container(key="head-chat"):
-            st.html("<h4>에이전트에게 묻기</h4>")
-        render_chat(build_context(), height=520, title=False, quick=[], box="chatbox-page")
-
-    with right, st.container(key="panel-brief"):
-        with st.container(key="head-brief"):
-            st.html("<h4>이번 주 운영 요약</h4>")
-        if brief is None:
-            st.caption("매출 데이터가 없어요.")
-            return
-        metrics, lines, alerts = brief
-        for label, value, delta in metrics:
-            st.metric(label, value, delta, delta_color="inverse" if label == "발주 필요" else "normal")
-        st.html(f'<div class="side-label">확인할 이상징후 {len(alerts)}건</div>')
-        for i, a in enumerate(alerts[:6]):
-            st.button(f"{'긴급' if a.level == 'high' else '주의'} · {a.title}", key=f"ws_alert_{i}", type="tertiary", width="stretch",
-                      help=a.detail, on_click=lambda lf=a.leaf: st.session_state.update(nav_target=lf))
-        with st.popover("요약 복사", icon=":material/content_copy:", width="stretch"):
-            st.code("\n".join(lines), language=None)
+    """에이전트 작업공간: 목표 상태 | 준비한 일(승인) | 묻기 | 작업 기록."""
+    found = agent_run.plans()
+    st.session_state.home_seen = max((w["id"] for w in notify.waiting()), default=0)      # 온 글은 아래 카드로 보이므로 알림 창을 겹쳐 띄우지 않는다
+    todo, rest = [p for p in found if p.action], [p for p in found if not p.action]
+    with st.container(horizontal=True, vertical_alignment="center", key="agenthead"):
+        st.caption(f"{st.session_state.agent_at}에 재고, 근무 신청, 채팅, 교육, 매출을 살펴봤어요. 자료가 바뀌면 다시 판단해요.")
+        st.button("지금 다시 점검", icon=":material/refresh:", key="agent_again", on_click=agent_run.plans, args=(True,))
+    goal_strip(found)
+    left, right = st.columns([3, 2], gap="medium")
+    with left:
+        st.subheader(f"결정만 남은 일 {len(todo)}건")
+        order_text_box()
+        if not todo:
+            st.success("지금 결정할 일이 없어요. 새 일이 생기면 여기에 올려 둘게요.", icon=":material/task_alt:")
+        for i, p in enumerate(todo):
+            plan_card(p, f"w{i}")
+        if rest:
+            st.subheader("스스로 하고 있는 일과 알림")
+            for i, p in enumerate(rest):
+                plan_card(p, f"r{i}")
+    with right:
+        with st.container(key="panel-chat"):
+            with st.container(key="head-chat"):
+                st.html("<h4>에이전트에게 묻기</h4>")
+            render_chat(build_context(), height=420, title=False, box="chatbox-work")
+        with st.container(key="panel-log"):
+            with st.container(key="head-log"):
+                st.html("<h4>작업 기록</h4>")
+            rows = store_db.logs(20)
+            st.html('<div class="alog">' + "".join(
+                f'<div><span class="t">{r["at"][5:].replace("-", "/")}</span><b class="{"v" if r["step"] == "결과 확인" else ""}">{escape(r["step"])}</b><span>{escape(r["body"])}</span></div>' for r in rows)
+                + "</div>" if rows else '<div class="alog"><span>아직 기록이 없어요. 승인한 일과 스스로 한 일이 여기에 남아요.</span></div>')

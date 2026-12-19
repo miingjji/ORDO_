@@ -118,7 +118,7 @@ def main():
             pg.get_by_role("button", name="로그인").first.click()
             pg.wait_for_selector("h1:has-text('자동 발주 추천')", timeout=30000)
             check(pg.url.rstrip("/").endswith("/po-auto"), "아이디·비밀번호 없이 로그인 → 열려던 화면(/po-auto)으로 들어감")
-            pg.get_by_role("button", name=re.compile("데모 사용자")).click()
+            pg.get_by_role("button", name=re.compile("수원점 관리자")).click()
             pg.get_by_role("button", name="로그아웃").click()
             pg.get_by_role("button", name="로그인").first.wait_for(timeout=15000)
             check(pg.get_by_role("heading", name="로그인").count() == 1, "로그아웃 → 로그인 화면으로 돌아옴")
@@ -137,7 +137,7 @@ def main():
             check(all(rail_button(pg, i).count() for i in icons), f"좌측 아이콘 {len(icons)}개 표시 ({', '.join(icons)})")
             check(pg.get_by_placeholder("메뉴 검색").count() == 1, "서브 패널 상단에 메뉴 검색창")
             check(pg.locator('[data-testid="stSelectbox"]').count() >= 1, "헤더에 매장 선택 드롭다운")
-            check(pg.get_by_role("button", name=re.compile("데모 사용자")).count() == 1 and pg.get_by_role("button", name="회원가입").count() == 0,
+            check(pg.get_by_role("button", name=re.compile("수원점 관리자")).count() == 1 and pg.get_by_role("button", name="회원가입").count() == 0,
                   "헤더에 로그인한 사용자 메뉴(로그인·회원가입 버튼은 없음)")
             check(all(pg.get_by_text(t, exact=True).count() >= 1 for t in ("오늘 발주", "오늘 입고", "확인할 이상징후", "오늘 일정")), "홈: '오늘 할 일' 카드 4개")
             check(pg.locator('[data-testid="stMetricValue"]').count() >= 2, "요약 카드(매출·객수) 표시")

@@ -74,7 +74,7 @@ def _staff_form():
 
 def _demo_login(user_id: str):
     """데모 로그인: 아이디·비밀번호를 비워 둬도 들어갈 수 있다. 비밀번호는 확인하지 않고 저장하지도 않는다."""
-    st.session_state.user = {"name": user_id.strip() or "데모 사용자", "email": ""}
+    st.session_state.user = {"name": user_id.strip() or store_db.MANAGER, "email": ""}
 
 
 def render_login():
@@ -148,12 +148,12 @@ def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, s
                          help="매장을 바꾸면 매출·인력·재고 화면이 해당 매장 기준으로 바뀝니다.")
             if show_agent:
                 if agent_mode == "dock":
-                    st.button("에이전트", icon=":material/forum:", type="primary" if ss.agent_open else "secondary",
+                    st.button("에이전트", icon=":material/smart_toy:", type="primary" if ss.agent_open else "secondary",
                               on_click=_toggle_agent, help="에이전트 패널 열기/닫기")
-                elif st.button("에이전트", icon=":material/forum:", type="secondary", help="에이전트를 우측 서랍으로 엽니다"):
+                elif st.button("에이전트", icon=":material/smart_toy:", type="secondary", help="에이전트를 우측 서랍으로 엽니다"):
                     open_drawer()
             user = current_user()
             if user:
                 with st.popover(user["name"], icon=":material/account_circle:"):
-                    st.caption(user["email"] or "데모 사용자")
+                    st.caption(user["email"] or "관리자 계정")
                     st.button("로그아웃", icon=":material/logout:", on_click=logout, width="stretch")

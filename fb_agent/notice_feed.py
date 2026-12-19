@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+import notice_text
 import store_db
 
 SHOW_WEEKS = 6           # 최근 몇 주 스케줄 글을 보여 줄지
@@ -44,10 +45,10 @@ def schedule_notices(today: date | None = None) -> list[dict]:
         if len(on):
             draft = bool(wk["초안"].astype(bool).any())
             out.append({"id": f"week-{ws:%Y%m%d}", "kind": "schedule", "ws": ws, "draft": draft, "pinned": 0,
-                        "title": f"{ws:%m/%d} 주 홀 근무 스케줄",
-                        "body": f"{week_label(ws)} · 근무 {on['이름'].nunique()}명 · 총 {on['근무시간'].sum():,.0f}시간"
-                                + ("\n확정 전이에요. 못 나오는 날은 '신청'에서 알려 주세요." if draft else ""),
-                        "author": "ORDO", "created_at": "배치안" if draft else "스케줄 자료", "sort": f"{ws:%Y-%m-%d}"})
+                        "title": f"{week_label(ws)} 스케줄",
+                        "body": ("이번 주 스케줄 공지드립니다." if ws == monday(today) else "다음 주 스케줄 공지드립니다." if ws > today else "스케줄 공지드립니다.")
+                                + (f"\n{notice_text.WEEKLY.splitlines()[1]}" if ws >= monday(today) else ""),
+                        "author": store_db.MANAGER, "created_at": "스케줄 자료", "sort": f"{ws:%Y-%m-%d}"})
         ws -= timedelta(weeks=1)
     return out
 

@@ -257,6 +257,43 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 .alert-row b.hot {{ color: {DANGER}; }} .alert-row b.warn {{ color: {WARN}; }} .alert-row span {{ color: {MUTED}; font-size: 0.82rem; }}
 [data-testid="stSidebarHeader"] {{ height: auto !important; min-height: 4.9rem; padding-top: 0.75rem !important; padding-bottom: 0.4rem !important; }}
 [data-testid="stSidebarHeader"] img, [data-testid="stSidebarLogo"] {{ height: 3.6rem !important; max-width: 11rem; object-fit: contain; }}   /* ORDO 로고가 읽히게 */
+/* ---- 에이전트: 목표 상태 · 준비한 일 · 작업 기록 ---- */
+.mi {{ font-family: "Material Symbols Rounded"; font-weight: 400; line-height: 1; }}
+.goals {{ display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }}
+.goal {{ {PANEL} display: flex; gap: 0.7rem; align-items: center; padding: 0.95rem 1rem; }}
+.goal .mi {{ font-size: 1.55rem; color: {FAINT}; }}
+.goal .g {{ font-size: 0.82rem; color: {MUTED}; line-height: 1.35; }}
+.goal .s {{ font-weight: 700; color: {HEADING}; margin-top: 0.1rem; }}
+.goal.ask .mi, .goal.run .mi, .goal.hot .mi {{ color: {ACCENT}; }} .goal.ask .s {{ color: {ACCENT_DARK}; }} .goal.hot .s {{ color: {DANGER}; }}
+[class*="st-key-plan-"] {{ {PANEL} padding: 1.1rem 1.2rem; gap: 0.75rem; }}
+.plan {{ display: flex; gap: 0.8rem; }} .plan > .mi {{ font-size: 1.5rem; color: {ACCENT}; margin-top: 0.1rem; }} .plan.run > .mi {{ color: {FAINT}; }}
+.plan .pt {{ font-size: 1.1rem; font-weight: 700; color: {HEADING}; line-height: 1.45; }}
+.plan .pw {{ color: {SUBTLE}; line-height: 1.55; margin-top: 0.15rem; }}
+.plan .ptag {{ font-size: 0.76rem; font-weight: 650; color: {SUBTLE}; background: {SIDE_HOVER}; border-radius: 6px; padding: 0.12rem 0.45rem; margin-left: 0.5rem; white-space: nowrap; vertical-align: 2px; }}
+.plan.hot .ptag {{ color: {DANGER}; background: #FDECEC; }}
+.planbody {{ color: {INK}; line-height: 1.6; font-size: 0.93rem; }} .planbody .ph {{ font-weight: 700; color: {HEADING}; margin: 0.8rem 0 0.3rem; }} .planbody .ph:first-child {{ margin-top: 0; }}
+.planbody ul, .planbody ol {{ margin: 0; padding-left: 1.2rem; }}
+.planbody .opt {{ display: flex; gap: 0.55rem; padding: 0.4rem 0; color: {MUTED}; }} .planbody .opt .mi {{ font-size: 1.2rem; color: {FAINT}; margin-top: 0.15rem; }}
+.planbody .opt.on, .planbody .opt.on b {{ color: {HEADING}; }} .planbody .opt.on .mi {{ color: {ACCENT}; }}
+[data-testid="stLayoutWrapper"]:has(> .st-key-chatbox-work) {{ height: clamp(300px, calc(100dvh - 32rem), 560px) !important; flex: 0 0 auto !important; }}
+.st-key-chatbox-work {{ height: 100% !important; }}
+[class*="st-key-hplan-"] {{ padding: 0.15rem 0 0.7rem; border-bottom: 1px solid #F2F4F6; flex-wrap: nowrap !important; }} [class*="st-key-hplan-"] .pt {{ font-size: 0.98rem; }} [class*="st-key-hplan-"] .pw {{ font-size: 0.86rem; }}
+.alog {{ max-height: 20rem; overflow-y: auto; font-size: 0.88rem; line-height: 1.5; color: {INK}; }}
+.alog > div {{ display: grid; grid-template-columns: 5.4rem 4.4rem 1fr; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #F2F4F6; }}
+.alog .t {{ color: {MUTED}; font-variant-numeric: tabular-nums; }} .alog b {{ font-weight: 650; color: {SUBTLE}; }} .alog b.v {{ color: {ACCENT_DARK}; }}
+@media (max-width: 1100px) {{ .goals {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
+/* ---- 새 소식 알림 창 (오른쪽 아래) ---- */
+.st-key-notify {{ position: fixed; right: 1.4rem; bottom: 1.4rem; z-index: 1000; width: 21rem !important; gap: 0.6rem; }}
+[class*="st-key-ncard-"] {{ background: {SURFACE}; border-radius: 16px; padding: 1rem 1.1rem 0.9rem; gap: 0.6rem; box-shadow: 0 10px 32px rgba(25, 31, 40, 0.18); animation: nc-in 0.32s cubic-bezier(0.16, 1, 0.3, 1); }}
+@keyframes nc-in {{ from {{ transform: translateX(30%); opacity: 0; }} to {{ transform: none; opacity: 1; }} }}
+@media (prefers-reduced-motion: reduce) {{ [class*="st-key-ncard-"] {{ animation: none; }} }}
+.nc {{ display: flex; gap: 0.7rem; align-items: flex-start; }} .nc .pic {{ width: 2.4rem; height: 2.4rem; border-radius: 12px; background: {TINT}; color: {ACCENT_DARK}; display: grid; place-items: center; font-size: 1.35rem; flex: none; }}
+.nc .h {{ font-weight: 700; color: {HEADING}; }} .nc .b {{ color: {SUBTLE}; font-size: 0.92rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }}
+/* ---- 이 화면에서 ORDO 가 본 것 ---- */
+[class*="st-key-brief-"] {{ background: {TINT}; border-radius: 14px; padding: 0.95rem 1.2rem; gap: 0.5rem; }}
+[class*="st-key-brief-"] button {{ flex: none; }} @media (max-width: 900px) {{ [class*="st-key-brief-"] {{ flex-wrap: wrap !important; }} }}
+.brief {{ display: flex; gap: 0.75rem; }} .brief .mi {{ font-size: 1.45rem; color: {ACCENT_DARK}; margin-top: 0.05rem; }}
+.brief .h {{ font-size: 1.05rem; font-weight: 700; color: {HEADING}; line-height: 1.45; }} .brief .b {{ color: {SUBTLE}; line-height: 1.55; }}
 /* ---- 월간 근무표: 이름·합계·날짜 고정, 휴무는 회색, 연차·대휴는 파랑 글자, 주말 열은 옅은 회색 ---- */
 .roster-legend {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; font-size: 0.82rem; color: {SUBTLE}; }}
 .roster-legend .k {{ display: inline-flex; align-items: center; justify-content: center; min-width: 2.6rem; height: 1.5rem; padding: 0 0.4rem; border: 1px solid {LINE}; border-radius: 6px; background: {SURFACE}; color: {HEADING}; font-weight: 600; margin-left: 0.5rem; }}

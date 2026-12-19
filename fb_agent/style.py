@@ -65,7 +65,7 @@ h4, [data-testid="stMarkdownContainer"] h4 {{ font-size: 1.1rem; font-weight: 70
 [data-testid="stAlertContentInfo"] [data-testid="stIconMaterial"], [data-testid="stAlertContentSuccess"] [data-testid="stIconMaterial"] {{ color: {FAINT}; }}
 
 /* ---- 면: 회색 바탕 위 흰 면. 테두리·그림자 없이 톤 차이로 나눈다 ---- */
-[class*="st-key-kpi-"], .st-key-filterbar, [data-testid="stForm"], [class*="st-key-panel-"] {{ {PANEL} }}
+[class*="st-key-kpi-"], [class*="st-key-filterbar"], [data-testid="stForm"], [class*="st-key-panel-"] {{ {PANEL} }}
 [data-testid="stExpander"] details {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px; }}
 [data-testid="stExpander"] summary:hover {{ color: {ACCENT_DARK}; }}
 [class*="st-key-panel-"] {{ padding: 0 0 0.9rem; gap: 0.6rem; }}
@@ -89,11 +89,7 @@ h4, [data-testid="stMarkdownContainer"] h4 {{ font-size: 1.1rem; font-weight: 70
 [class*="st-key-kpi-"] [data-testid="stMetricValue"], [class*="st-key-kpi-"] [data-testid="stMetricDelta"] {{ justify-content: flex-start; }}
 [class*="st-key-kpi-"] [data-testid="stMetricDelta"] > div {{ white-space: normal; overflow: visible; text-overflow: clip; }}
 [class*="st-key-kpi-"] [data-testid="stMetricValue"] {{ color: {HEADING}; font-size: clamp(1.45rem, 1.75vw, 1.75rem); line-height: 1.25; letter-spacing: -0.025em; }}
-/* 한 줄에 지표가 셋 이상이면 첫 지표가 대표 숫자: 칸을 넓히고 숫자를 한 단계 키운다 */
-[class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"]:first-child:nth-last-child(n+3) {{ flex: 1.4 1 170px !important; }}
-[class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"]:first-child:nth-last-child(n+3) [data-testid="stMetricValue"],
-.st-key-kpis-home > [data-testid="stLayoutWrapper"]:first-child [data-testid="stMetricValue"] {{ font-size: clamp(1.75rem, 2.2vw, 2.2rem); }}
-.st-key-kpis-home > [data-testid="stLayoutWrapper"]:first-child {{ flex: 1.4 1 170px !important; }}
+/* 한 줄의 지표 칸은 폭과 숫자 크기가 모두 같다. 대표 숫자는 맨 앞에 두는 순서로만 나타낸다 */
 ::highlight(ordo-unit) {{ color: {MUTED}; }}      /* 숫자 뒤 단위(만원·명·%)는 한 톤 낮춰 숫자가 먼저 읽히게 (MOTION_JS 가 범위를 잡는다) */
 .chart-insight {{ font-size: 0.88rem; color: {MUTED}; margin: 0.1rem 0 -0.3rem; font-variant-numeric: tabular-nums; }}
 .chart-insight b {{ color: {INK}; font-weight: 650; margin-right: 0.2rem; }}
@@ -112,8 +108,8 @@ h4, [data-testid="stMarkdownContainer"] h4 {{ font-size: 1.1rem; font-weight: 70
 [class*="st-key-day_"] button {{ white-space: nowrap; min-width: 0; padding: 0.15rem 0.6rem; min-height: 1.9rem; }}
 
 /* ---- 필터 바 ---- */
-.st-key-filterbar {{ padding: 0.9rem 1.15rem; }}
-.st-key-filterbar [data-testid="stDateInput"], .st-key-filterbar [data-testid="stSelectbox"],
+[class*="st-key-filterbar"] {{ padding: 0.9rem 1.15rem; }}
+[class*="st-key-filterbar"] [data-testid="stDateInput"], [class*="st-key-filterbar"] [data-testid="stSelectbox"],
 .st-key-set_new_closed {{ max-width: 22rem; }}   /* 짧은 값이 화면 폭을 다 쓰지 않게 */
 
 /* ---- 입력칸: 흰 면 위에서도 회색 바탕 위에서도 보이도록 흰 칸 + 옅은 선 ---- */
@@ -143,6 +139,31 @@ button[data-baseweb="tab"][aria-selected="true"] {{ color: {HEADING}; }}
 /* 면 밖에 놓인 차트도 흰 카드 위에 (회색 바탕에 그대로 뜨지 않게) */
 .stMainBlockContainer [data-testid="stElementContainer"]:has([data-testid="stVegaLiteChart"]):not([class*="st-key-panel-"] *):not(.is-panel *) {{
   background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px; padding: 0.9rem 1rem 0.6rem; }}
+
+/* ---- 나란한 칸: 아래 끝을 항상 맞춘다 (마지막 카드가 남는 높이를 채운다) ---- */
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"]:has(> [data-testid="stLayoutWrapper"] > :is([class*="st-key-panel-"], .is-panel)) {{ height: 100%; }}
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:last-child:has(> :is([class*="st-key-panel-"], .is-panel)) {{ flex: 1 1 auto; }}
+[data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:last-child > :is([class*="st-key-panel-"], .is-panel) {{ height: 100%; }}
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-task-"].is-panel) {{ align-self: stretch; }}
+.st-key-req-cart {{ min-height: 18.15rem; }}      /* 왼쪽 거래처 카드와 같은 높이에서 시작 */
+[class*="st-key-filterbar"] [data-testid="stColumn"] :is([data-testid="stDateInput"], [data-testid="stSelectbox"]) {{ max-width: none; }}      /* 칸을 나눈 조회 줄은 칸 폭을 채운다 */
+/* ---- 작업 화면(desk): 두 카드를 창 높이에 맞춰 같은 크기로 두고, 긴 내용은 카드 안에서 넘긴다. 제목 줄은 위에 남는다 ---- */
+@media (min-width: 901px) {{
+  [class*="st-key-desk-"] {{ --desk: max(540px, calc(100dvh - 15.5rem)); }}
+  .st-key-desk-talk {{ --desk: max(480px, calc(100dvh - 11.5rem)); }}
+  [class*="st-key-desk-"] [data-testid="stColumn"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > [class*="st-key-panel-"] {{ min-height: var(--desk); max-height: var(--desk); overflow-y: auto; scrollbar-width: thin; flex-wrap: nowrap; }}
+  [class*="st-key-desk-"] [class*="st-key-panel-"] > * {{ flex-shrink: 0; }}
+  [class*="st-key-desk-"] [class*="st-key-panel-"] > [data-testid="stLayoutWrapper"]:has(> [class*="st-key-head-"]) {{ position: sticky; top: 0; z-index: 5; background: {SURFACE}; border-radius: 12px 12px 0 0; }}
+  .st-key-desk-training .st-key-tr_go {{ position: sticky; bottom: -0.9rem; z-index: 4; background: {SURFACE}; padding-block: 0.6rem 0.9rem; margin-bottom: -0.9rem; }}      /* 낮은 창에서도 만들기 버튼이 보이게 */
+  .st-key-desk-talk [data-testid="stLayoutWrapper"]:has(> :is(.st-key-talkfeed, .st-key-rooms)) {{ flex: 1 1 0 !important; height: auto !important; min-height: 0; }}
+  .st-key-desk-talk :is(.st-key-talkfeed, .st-key-rooms) {{ height: 100% !important; }}
+  .st-key-panel-expreview > [data-testid="stElementContainer"] {{ flex: 1 1 auto; padding: 0; height: auto !important; min-height: 0; }}
+  .st-key-panel-expreview {{ padding-bottom: 0; }}
+  .st-key-panel-expreview iframe {{ height: calc(var(--desk) - 3.6rem) !important; border-radius: 0 0 12px 12px; }}
+  /* 에이전트 작업공간: 준비한 일이 길어도 오른쪽 묻기·기록이 화면을 채우며 따라온다 */
+  [data-testid="stColumn"]:has(> [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] > .st-key-panel-log) {{ position: sticky; top: 1rem; align-self: flex-start; }}
+  [data-testid="stLayoutWrapper"]:has(> .st-key-chatbox-work) {{ height: max(260px, calc(100dvh - 34rem)) !important; }}
+}}
 
 /* ---- 구매청구 화면의 청구 목록은 스크롤해도 따라온다 ---- */
 [data-testid="stColumn"]:has(.st-key-req-cart) {{ position: sticky; top: 3rem; align-self: flex-start; }}
@@ -275,10 +296,10 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 .planbody ul, .planbody ol {{ margin: 0; padding-left: 1.2rem; }}
 .planbody .opt {{ display: flex; gap: 0.55rem; padding: 0.4rem 0; color: {MUTED}; }} .planbody .opt .mi {{ font-size: 1.2rem; color: {FAINT}; margin-top: 0.15rem; }}
 .planbody .opt.on, .planbody .opt.on b {{ color: {HEADING}; }} .planbody .opt.on .mi {{ color: {ACCENT}; }}
-[data-testid="stLayoutWrapper"]:has(> .st-key-chatbox-work) {{ height: clamp(300px, calc(100dvh - 32rem), 560px) !important; flex: 0 0 auto !important; }}
+[data-testid="stLayoutWrapper"]:has(> .st-key-chatbox-work) {{ height: 320px; flex: 0 0 auto !important; }}
 .st-key-chatbox-work {{ height: 100% !important; }}
 [class*="st-key-hplan-"] {{ padding: 0.15rem 0 0.7rem; border-bottom: 1px solid #F2F4F6; flex-wrap: nowrap !important; }} [class*="st-key-hplan-"] .pt {{ font-size: 0.98rem; }} [class*="st-key-hplan-"] .pw {{ font-size: 0.86rem; }}
-.alog {{ max-height: 20rem; overflow-y: auto; font-size: 0.88rem; line-height: 1.5; color: {INK}; }}
+.alog {{ height: 13rem; overflow-y: auto; font-size: 0.88rem; line-height: 1.5; color: {INK}; }}
 .alog > div {{ display: grid; grid-template-columns: 5.4rem 4.4rem 1fr; gap: 0.5rem; padding: 0.5rem 0; border-bottom: 1px solid #F2F4F6; }}
 .alog .t {{ color: {MUTED}; font-variant-numeric: tabular-nums; }} .alog b {{ font-weight: 650; color: {SUBTLE}; }} .alog b.v {{ color: {ACCENT_DARK}; }}
 @media (max-width: 1100px) {{ .goals {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}

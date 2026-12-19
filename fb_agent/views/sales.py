@@ -91,7 +91,8 @@ def weekday(leaf: Leaf):
 @register("sales.hourly")
 def hourly(leaf: Leaf):
     sales_notice()
-    d = st.date_input("일자", value=sales_anchor(), min_value=sd.first_date(), max_value=sd.last_date(), key="sales_hourly_day")
+    with st.container(key="filterbar-hourly"):
+        d = st.date_input("일자", value=sales_anchor(), min_value=sd.first_date(), max_value=sd.last_date(), key="sales_hourly_day")
     h = sd.hourly(d)
     if h.empty:
         return no_data("이 날은 영업 기록이 없어요.")
@@ -164,7 +165,8 @@ def cumulative(leaf: Leaf):
     prev = sd.daily(prev_end.replace(day=1), prev_end)
     if df.empty or prev.empty:
         return no_data("이번 달과 지난달 데이터가 모두 있어야 비교할 수 있어요.")
-    target = st.slider("이번 달 목표 (전월 대비)", 90, 130, 105, format="%d%%", key="cum_target") / 100 * prev["sales"].sum()
+    with st.container(key="filterbar-cum"):
+        target = st.slider("이번 달 목표 (전월 대비)", 90, 130, 105, format="%d%%", key="cum_target") / 100 * prev["sales"].sum()
     cum = df["sales"].cumsum()
     kpis([("누적 매출", won(cum.iloc[-1]), None), ("월 목표", won(target), None),
           ("달성률", f"{cum.iloc[-1] / target * 100:.1f}%", f"{today.day}일차")])
@@ -177,8 +179,9 @@ def cumulative(leaf: Leaf):
 def compare(leaf: Leaf):
     sales_notice()
     today = sales_anchor()
-    preset = st.segmented_control("비교", ["이번 주 vs 지난 주", "이번 달 vs 지난 달"], default="이번 주 vs 지난 주",
-                                  key="cmp_preset") or "이번 주 vs 지난 주"
+    with st.container(key="filterbar-cmp"):
+        preset = st.segmented_control("비교", ["이번 주 vs 지난 주", "이번 달 vs 지난 달"], default="이번 주 vs 지난 주",
+                                      key="cmp_preset") or "이번 주 vs 지난 주"
     if preset.startswith("이번 주"):
         a_start = today - timedelta(days=today.weekday())
         b_start, n = a_start - timedelta(days=7), today.weekday() + 1
@@ -315,11 +318,12 @@ def cancel_table(leaf: Leaf):
 @register("settle.receipts")
 def settle_receipts(leaf: Leaf):
     sales_notice("영수증")
-    d = st.date_input("일자", value=sales_anchor(), min_value=sd.first_date(), max_value=sd.last_date(), key="rcpt_day")
+    with st.container(key="filterbar-rcpt", horizontal=True, vertical_alignment="bottom"):
+        d = st.date_input("일자", value=sales_anchor(), min_value=sd.first_date(), max_value=sd.last_date(), key="rcpt_day", width=200)
+        pays = st.pills("결제수단", sd.PAY_NAMES, selection_mode="multi", key="rcpt_pay") or []
     df = sd.receipts(d)
     if df.empty:
         return no_data("이 날은 영수증이 없어요.")
-    pays = st.pills("결제수단", sd.PAY_NAMES, selection_mode="multi", key="rcpt_pay") or []
     view = df[df["결제수단"].isin(pays)] if pays else df
     kpis([("영수증", f"{len(view)}건", None), ("합계", won(view["금액"].sum()), None)])
     st.dataframe(view, hide_index=True, width="stretch", alt="매출 영수증 목록", column_config=num_cols("금액"))
@@ -328,11 +332,12 @@ def settle_receipts(leaf: Leaf):
 @register("settle.detail")
 def settle_detail(leaf: Leaf):
     sales_notice("영수증")
-    d = st.date_input("일자", value=sales_anchor(), min_value=sd.first_date(), max_value=sd.last_date(), key="rcpt_d_day")
-    df = sd.receipts(d)
-    if df.empty:
+    with st.container(key="filterbar-rcptd", horizontal=True, vertical_alignment="bottom"):
+        d = st.date_input("일자", value=sales_anchor(), min_value=sd.first_date(), max_value=sd.last_date(), key="rcpt_d_day", width=200)
+        df = sd.receipts(d)
+        no = None if df.empty else st.selectbox("영수증", df["영수증번호"], format_func=lambda n: f"{n} · {df[df['영수증번호'] == n].iloc[0]['시각']}")
+    if no is None:
         return no_data("이 날은 영수증이 없어요.")
-    no = st.selectbox("영수증", df["영수증번호"], format_func=lambda n: f"{n} · {df[df['영수증번호'] == n].iloc[0]['시각']}")
     lines = sd.receipt_lines(d, no)
     head = df[df["영수증번호"] == no].iloc[0]
     kpis([("테이블", head["테이블"], None), ("결제수단", head["결제수단"], None), ("품목 합계", won(lines["금액"].sum()), None)])

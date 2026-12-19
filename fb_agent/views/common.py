@@ -81,7 +81,7 @@ def pct_delta(now: float, before: float) -> str:
 def date_range(label: str, days: int, key: str, upto_today: bool = False) -> tuple[date, date]:
     """기간 선택. 선택 도중(시작일만)에는 시작=종료로 처리. upto_today 면 오늘까지(실제 자료 뒤는 예측으로 채우는 화면)."""
     end = get_today() if upto_today else sales_anchor()
-    with st.container(key="filterbar"):                     # 필터는 화면 상단의 카드형 바에 둔다
+    with st.container(key=f"filterbar-{key}"):              # 필터는 화면 상단의 카드형 바에 둔다
         value = st.date_input(label, value=(end - timedelta(days=days - 1), end), key=key, max_value=end)
     if isinstance(value, (tuple, list)):
         if len(value) == 2:

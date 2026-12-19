@@ -63,7 +63,8 @@ def items(leaf: Leaf):
     known = sum(it.usage_known for it in ITEMS.values())
     kpis([("품목", f"{len(rows)}개", f"대분류 {rows['대분류'].nunique()}개"), ("거래처", f"{len(SUPPLIERS)}곳", None),
           ("일 소비량 근거 있음", f"{known}개", f"{known / len(rows) * 100:.0f}%" if len(rows) else None)], key="mst")
-    c1, c2, c3 = st.columns(3)
+    with st.container(key="filterbar-mst"):
+        c1, c2, c3 = st.columns(3)
     major = c1.pills("대분류", ["전체", *dict.fromkeys(rows["대분류"])], default="전체", key="mst_major") or "전체"
     mids = ["전체", *dict.fromkeys(rows[rows["대분류"] == major]["중분류"] if major != "전체" else rows["중분류"])]
     mid = c2.selectbox("중분류", mids, key="mst_mid")

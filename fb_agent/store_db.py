@@ -28,6 +28,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_request ON requests(name, day) WHERE 
 CREATE TABLE IF NOT EXISTS availability (
     name TEXT NOT NULL, day TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY (name, day));
 CREATE TABLE IF NOT EXISTS guide_progress (name TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS notices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', author TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'msg', created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS guide_answers (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, at TEXT NOT NULL,
     qid TEXT NOT NULL, mode TEXT NOT NULL, correct INTEGER NOT NULL);
@@ -91,6 +96,8 @@ def add_request(name: str, day: date, kind: str, cut_hours: float = 0.0, note: s
                  (name, day.isoformat(), kind, float(cut_hours) if kind == "단축" else 0.0, note.strip(), _now()))
     except sqlite3.IntegrityError:
         return False
+    what = f"{kind} {float(cut_hours):g}시간" if kind == "단축" else kind
+    post(name, f"{day:%m/%d}({'월화수목금토일'[day.weekday()]}) {what} 신청했어요" + (f" · {note.strip()}" if note.strip() else ""), kind="request")
     return True
 
 
@@ -113,10 +120,15 @@ def requests(status: str | None = None, name: str | None = None) -> list[dict]:
 
 def decide(request_id: int, approve: bool, by: str, agent_action: str = "", substitute: str = "", delta_hours: float = 0.0) -> bool:
     """관리자의 승인·반려. 아직 '대기'인 신청만 바뀐다 (이미 처리·취소됐으면 False)."""
-    return _execute("UPDATE requests SET status = ?, decided_at = ?, decided_by = ?, agent_action = ?, substitute = ?, delta_hours = ? "
-                    "WHERE id = ? AND status = ?",
-                    (APPROVED if approve else REJECTED, _now(), by, agent_action, substitute if approve else "",
-                     float(delta_hours) if approve else 0.0, request_id, PENDING)) == 1
+    ok = _execute("UPDATE requests SET status = ?, decided_at = ?, decided_by = ?, agent_action = ?, substitute = ?, delta_hours = ? "
+                  "WHERE id = ? AND status = ?",
+                  (APPROVED if approve else REJECTED, _now(), by, agent_action, substitute if approve else "",
+                   float(delta_hours) if approve else 0.0, request_id, PENDING)) == 1
+    if ok:
+        r = _query("SELECT name, day, kind FROM requests WHERE id = ?", (request_id,))[0]
+        d = date.fromisoformat(r["day"])
+        post(by, f"{r['name']}님 {d:%m/%d} {r['kind']} 신청을 {'승인' if approve else '반려'}했어요" + (f" · 대신 {substitute}님" if approve and substitute else ""), kind="decision")
+    return ok
 
 
 def cancel(request_id: int, name: str) -> bool:
@@ -201,3 +213,32 @@ def answer_stats() -> list[dict]:
 
 def reset_guide(name: str) -> None:
     _execute("DELETE FROM guide_progress WHERE name = ?", (name,))
+
+
+# ---------------- 공지·채팅 (매장 밴드 대신) ----------------
+def add_notice(title: str, body: str, author: str, pinned: bool = False) -> int:
+    with closing(_connect()) as c, c:
+        cur = c.execute("INSERT INTO notices(title, body, author, pinned, created_at) VALUES (?, ?, ?, ?, ?)",
+                        (title.strip(), body.strip(), author, int(pinned), _now()))
+        return int(cur.lastrowid)
+
+
+def notices(limit: int = 30) -> list[dict]:
+    """고정 공지 먼저, 그다음 최신순."""
+    return _query("SELECT * FROM notices ORDER BY pinned DESC, id DESC LIMIT ?", (limit,))
+
+
+def delete_notice(notice_id: int) -> bool:
+    return _execute("DELETE FROM notices WHERE id = ?", (notice_id,)) == 1
+
+
+def post(name: str, body: str, kind: str = "msg") -> bool:
+    """채팅 한 줄. kind: msg(사람이 쓴 말) · request(근무 신청 알림) · decision(승인·반려 알림) · notice(공지 알림)."""
+    if not body.strip():
+        return False
+    return _execute("INSERT INTO chat(name, body, kind, created_at) VALUES (?, ?, ?, ?)", (name, body.strip(), kind, _now())) == 1
+
+
+def chat(limit: int = 80) -> list[dict]:
+    """오래된 것부터 (화면에서 아래가 최신)."""
+    return list(reversed(_query("SELECT * FROM chat WHERE kind != 'notice' ORDER BY id DESC LIMIT ?", (limit,))))   # 공지는 게시판(소식)에만

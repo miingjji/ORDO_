@@ -346,6 +346,11 @@ def evaluate_request(name: str, day: date, kind: str, cut_hours: float = 0.0, de
     rows = _foh_rows(dept)
     me = rows[(rows["이름"] == name) & (rows["date"] == day)]
     dec = Decision("변경 없음", "", name, day, kind)
+    if len(me) and me.iloc[0]["종류"] == "교육":            # 배치안의 Guide 수료 전 동반 근무
+        dec.action, dec.shift = "승인", str(me.iloc[0]["원문"])
+        dec.reason = (f"{day:%m/%d} {name}님 근무는 Guide 수료 전 '교육' 동반 근무라 필요 근무시간에 들어가지 않아요. "
+                      "빠져도 홀 인원은 그대로예요. 교육 일정만 다른 날로 다시 잡아 주세요.")
+        return dec
     if me.empty or me.iloc[0]["종류"] not in ("근무", "훈련"):
         dec.reason = f"{day:%m/%d}에 {name}님은 근무가 없어요 (스케줄: {me.iloc[0]['종류'] if len(me) else '기록 없음'}). 바꿀 게 없어요."
         return dec

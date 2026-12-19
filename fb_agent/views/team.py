@@ -9,7 +9,7 @@ import team_plan as tp
 from menu import Leaf
 from state import get_today
 from views import register
-from views.common import kpis, no_data
+from views.common import lead, kpis, no_data, y_axis
 from views.hr import NO_FILES, _staffing_chart, roster_html
 
 WARN_ICON = {"예산 초과": ":material/payments:", "책임자 없음": ":material/badge:", "인원 부족": ":material/group_remove:", "판단 불가": ":material/help:", "근무 과다": ":material/schedule:"}
@@ -42,7 +42,7 @@ def _need_chart(plan, ym: str):
     d["날짜"] = pd.to_datetime(d["날짜"])
     x = alt.X("날짜:T", axis=alt.Axis(format="%m-%d", labelAngle=0, title=None))
     band = alt.Chart(d).mark_bar(size=22, color="#B0B8C1", opacity=0.35, cornerRadius=3).encode(
-        x=x, y=alt.Y("필요인원_하한:Q", title="홀 근무 인원(명)"), y2="필요인원_상한:Q")
+        x=x, y=alt.Y("필요인원_하한:Q", axis=y_axis("명")), y2="필요인원_상한:Q")
     bars = alt.Chart(d).mark_bar(size=9, cornerRadiusTopLeft=4, cornerRadiusTopRight=4, color="#3182F6").encode(
         x=x, y="인원:Q", tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), "요일:N", alt.Tooltip("필요인원:Q", title="필요(명)"),
                                   alt.Tooltip("필요인원_하한:Q", title="최소(명)"), alt.Tooltip("필요인원_상한:Q", title="최대(명)"),
@@ -81,9 +81,10 @@ def draft(leaf: Leaf):
     d = tp.current()
     ym, end = d.ym, tp.data_end()
     sales_end = sa.sales_history().index.max()
-    st.caption(f":material/auto_awesome: 실제 스케줄은 **{end:%Y-%m-%d}**까지예요. {ym}은 ORDO가 날짜마다 매출을 예측하고 **그날 홀에 몇 명이 필요한지** 낸 뒤, "
-               f"그 인원에 맞춰 짠 배치안(초안)이에요. 예측은 **{sales_end:%m/%d}까지의 매출**로 냈고, 매출·스케줄 자료가 새로 들어오면 "
-               "남은 날 예측과 배치안을 자동으로 다시 계산해요. 누가 들어갈지는 평소 근무 패턴으로 채운 참고안이고, 확정은 관리자가 해요.")
+    lead(f"{ym} 배치안은 매출 예측으로 짠 초안이에요. 확정은 관리자가 해요.",
+         f"실제 스케줄은 **{end:%Y-%m-%d}**까지예요. ORDO가 날짜마다 매출을 예측하고 **그날 홀에 몇 명이 필요한지** 낸 뒤 그 인원에 맞춰 짰어요. "
+         f"예측은 **{sales_end:%m/%d}까지의 매출**로 냈고, 매출·스케줄 자료가 새로 들어오면 남은 날 예측과 배치안을 자동으로 다시 계산해요. "
+         "누가 들어갈지는 평소 근무 패턴으로 채운 참고안이에요.", ":material/calendar_view_week:", key="draft")
     plan = sa.month_plan(ym)
     v = plan["판단"].value_counts()
     b = tp.budget(ym)

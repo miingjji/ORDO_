@@ -7,7 +7,8 @@ import streamlit as st
 import sales_data as sd
 from menu import Leaf
 from views import register
-from views.common import axis_chart, date_range, kpis, no_data, num_cols, pct_delta, sales_anchor, sales_notice, won
+from state import get_today
+from views.common import axis_chart, date_range, forecast_chart, kpis, no_data, num_cols, pct_delta, sales_anchor, sales_notice, won, won_short
 
 DOW_KR = "월화수목금토일"
 UNITS = {"매출": "원", "객단가": "원", "객수": "명", "영업일": "일"}
@@ -29,7 +30,8 @@ def monthly(leaf: Leaf):
     cur, prev = m.iloc[-1], m.iloc[-2]
     kpis([(f"{cur['month']} 매출", won(cur["sales"]), pct_delta(cur["sales"], prev["sales"]) + " 전월 대비"),
           (f"{len(m)}개월 합계", won(m["sales"].sum()), None),
-          ("월평균 객수", f"{int(m['customers'].mean()):,}명", None)])
+          ("월평균 객수", f"{int(m['customers'].mean()):,}명", None)]
+         + _month_forecast_kpi())
     axis_chart("bar", m, x="month", y="sales", x_label="월", y_label="매출(원)", alt_text="월별 매출")
     out, cfg = unit_table(m.assign(객단가=(m["sales"] / m["customers"]).astype(int)).rename(
         columns={"month": "월", "sales": "매출", "customers": "객수", "days": "영업일"}))
@@ -39,16 +41,30 @@ def monthly(leaf: Leaf):
 @register("sales.daily")
 def daily(leaf: Leaf):
     sales_notice()
-    start, end = date_range("기간", 30, "sales_daily_range")
+    start, end = date_range("기간", 30, "sales_daily_range", upto_today=True)
     df = sd.daily(start, end)
-    if df.empty:
+    fc = sd.forecast_daily(end)
+    fc = fc[fc["date"] >= pd.Timestamp(start)]
+    if df.empty and fc.empty:
         return no_data("선택한 기간에 영업일 데이터가 없어요.")
-    best = df.loc[df["sales"].idxmax()]
-    kpis([("기간 매출", won(df["sales"].sum()), None), ("영업일 평균", won(df["sales"].mean()), f"영업일 {len(df)}일"),
-          ("최고 매출일", f"{best['date']:%m-%d}", won(best["sales"]))])
+    real = float(df["sales"].sum()) if len(df) else 0.0
+    if len(fc):
+        kpis([("기간 매출 (실제+예측)", won_short(real + fc["sales"].sum()), f"실제 {won_short(real)} · 예측 {won_short(fc['sales'].sum())}"),
+              ("실제 영업일 평균", won_short(df["sales"].mean()) if len(df) else "-", f"실제 {len(df)}일 · 예측 {len(fc)}일"),
+              ("남은 기간 예상 일평균", won_short(fc["sales"].mean()), f"오차 약 {sd.FORECAST_ERR}%")])
+    else:
+        best = df.loc[df["sales"].idxmax()]
+        kpis([("기간 매출", won(df["sales"].sum()), None), ("영업일 평균", won(df["sales"].mean()), f"영업일 {len(df)}일"),
+              ("최고 매출일", f"{best['date']:%m-%d}", won(best["sales"]))])
     chart_tab, table_tab = st.tabs([":material/show_chart: 추이", ":material/table: 표"])
     with chart_tab:
-        axis_chart("line", df, x="date", y="sales", x_label="일자", y_label="매출(원)", alt_text="일자별 매출 추이", year=True)
+        if len(fc):
+            both = pd.concat([df[["date", "sales"]].assign(구분="실제"), fc.assign(구분="예측")], ignore_index=True)
+            if len(df):                                   # 실제 마지막 날과 이어서 그린다
+                both = pd.concat([both, df[["date", "sales"]].tail(1).assign(구분="예측")], ignore_index=True)
+            forecast_chart(both, y_label="매출(원)", alt_text="일자별 매출: 실제와 예측")
+        else:
+            axis_chart("line", df, x="date", y="sales", x_label="일자", y_label="매출(원)", alt_text="일자별 매출 추이", year=True)
     with table_tab:
         tbl, cfg = unit_table(df.assign(일자=df["date"].dt.strftime("%Y-%m-%d"))[["일자", "sales", "customers", "ticket"]]
                               .rename(columns={"sales": "매출", "customers": "객수", "ticket": "객단가"}).sort_values("일자", ascending=False))
@@ -119,12 +135,31 @@ def ticket(leaf: Leaf):
     axis_chart("line", df, x="date", y="ticket", x_label="일자", y_label="객단가(원)", alt_text="일자별 객단가", year=True)
 
 
+def _month_forecast_kpi() -> list:
+    """실제 자료가 끝난 뒤면 이번 달 예상 매출 칸 (실제 + 남은 날 예측)."""
+    import calendar
+    today = get_today()
+    if today <= sd.last_date():
+        return []
+    first = today.replace(day=1)
+    end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    fc = sd.forecast_daily(end)
+    v = float(sd.daily(first, sd.last_date())["sales"].sum()) + float(fc[fc["date"] >= pd.Timestamp(first)]["sales"].sum())
+    return [(f"{today.month}월 예상 매출", won_short(v), f"예측 · 오차 약 {sd.FORECAST_ERR}%")]
+
+
 @register("sales.cumulative")
 def cumulative(leaf: Leaf):
     sales_notice()
-    today = sales_anchor()
+    today = get_today()
     first = today.replace(day=1)
     df = sd.daily(first, today)
+    fc = sd.forecast_daily(today)
+    fc = fc[fc["date"] >= pd.Timestamp(first)]
+    if len(fc):                                       # 실제 자료가 끝난 뒤의 날은 예측으로 이어 붙인다
+        df = pd.concat([df[["date", "sales"]], fc], ignore_index=True)
+        df = df.assign(date=pd.to_datetime(df["date"])).sort_values("date")
+        st.caption(f"{fc['date'].min():%m/%d}부터는 예측 값이에요 (평균 오차 약 {sd.FORECAST_ERR}%).")
     prev_end = first - timedelta(days=1)
     prev = sd.daily(prev_end.replace(day=1), prev_end)
     if df.empty or prev.empty:
@@ -199,6 +234,23 @@ def _menu_series(by: str, n: int, label: str, key: str):
     df = sd.menu_series(sales_anchor(), by, n)
     if df.empty:
         return no_data()
+    tot = df.sum()
+    top = tot.drop("기타", errors="ignore").idxmax()          # '기타'(나머지 메뉴 묶음)는 메뉴가 아니다
+    row = df.sum(axis=1)
+    items = [(f"{label}별 메뉴 매출 합계", won_short(tot.sum()), f"{len(df)}개 {label}"),
+             ("가장 많이 판 메뉴", str(top), f"비중 {tot[top] / tot.sum() * 100:.1f}%")]
+    if by == "hour":
+        items.append(("가장 바쁜 시간", str(row.idxmax()), won_short(row.max())))
+    elif len(df) >= 2 and row.iloc[-2]:
+        last, prev = df.iloc[-1], df.iloc[-2]
+        items.append((f"최근 {label} ({df.index[-1]})", won_short(row.iloc[-1]), pct_delta(row.iloc[-1], row.iloc[-2]) + f" 전{label}"))
+        ch = ((last - prev) / prev.where(prev > 0)).drop("기타", errors="ignore").dropna()
+    kpis(items, key=key)
+    if by != "hour" and len(df) >= 2 and row.iloc[-2]:
+        if len(ch):
+            up, dn = ch.idxmax(), ch.idxmin()
+            st.html(f'<div class="chart-insight"><b>직전 {label}보다</b> {up} {ch[up] * 100:+.0f}%'
+                    + (f'<span>·</span>{dn} {ch[dn] * 100:+.0f}%' if dn != up else "") + "</div>")
     picked = st.pills("메뉴", list(df.columns), selection_mode="multi", default=list(df.columns), key=key) or list(df.columns)
     axis_chart("bar", df[picked], y_label="매출(원)", alt_text=f"메뉴별 {label} 매출")
     st.dataframe(df[picked].astype(int).reset_index(names=label), hide_index=True, width="stretch",

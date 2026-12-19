@@ -1,4 +1,4 @@
-"""좌측 네비게이션: 아이콘 레일 + 서브 패널(메뉴 검색, 대/중/소 아코디언).
+"""좌측 네비게이션: 메뉴 검색 + 업무별 소제목 아래 모든 메뉴를 한 줄 목록으로 (2026-12-19, 아이콘 레일·접는 폴더 없앰).
 
 - 레일 아이콘을 누르면 서브 패널에 해당 카테고리 메뉴가 펼쳐진다 (화면 이동 없음).
 - 소메뉴를 누르면 해당 화면으로 이동한다. 소메뉴마다 URL(/sales-daily 등)을 가진다.
@@ -55,9 +55,21 @@ def redirect_unit(leaf_id: str):
         routing.go(leaf_id)
 
 
-def _leaf_button(leaf: Leaf, current_id: str, prefix: str, sub: str = ""):
-    st.button(leaf.title, key=f"{prefix}_{leaf.id}", type="primary" if leaf.id == current_id else "tertiary",
-              width="stretch", on_click=_navigate, args=(leaf.id,), help=sub or None)
+ICONS = {   # 메뉴마다 아이콘: 글자만 늘어선 목록보다 훑어보기 쉽게
+    "home": "today", "home-closing": "receipt_long", "home-dashboard": "calendar_month", "agent": "forum",
+    "sales-overview": "monitoring", "sales-guests": "group", "menu-analysis": "restaurant_menu", "pay-cancel": "credit_card",
+    "settlement": "account_balance", "sales-fl": "pie_chart",
+    "po-flow": "shopping_cart", "po-analysis": "query_stats", "receiving": "local_shipping", "stock": "inventory_2",
+    "stock-io": "swap_horiz",
+    "hr-work": "calendar_view_week", "hr-swap": "how_to_reg", "hr-band": "campaign", "hr-cost": "payments", "hr-edu": "school",
+    "set-store": "storefront", "set-items": "list_alt", "set-suppliers": "handshake", "set-agent": "tune", "set-account": "person",
+}
+
+
+def _leaf_button(leaf: Leaf, current_id: str, prefix: str, sub: str = "", label: str = ""):
+    ic = ICONS.get(leaf.id) or ICONS.get((hub_of(leaf.id) or ("",))[0])
+    st.button(label or leaf.title, key=f"{prefix}_{leaf.id}", type="primary" if leaf.id == current_id else "tertiary",
+              width="stretch", on_click=_navigate, args=(leaf.id,), help=sub or None, icon=f":material/{ic}:" if ic else None)
 
 
 def _panel(rail_id: str, current_id: str):
@@ -99,18 +111,57 @@ def _panel_body(active: str, current_id: str):
         _panel(active, current_id)
 
 
+COMM = (("hr-band", "공지·채팅"), ("hr-swap", "근무 신청 승인"))   # 매장 소통: 맨 위에 따로
+
+
+def _section(title: str):
+    st.html(f'<div class="nav-sec">{title}</div>')
+
+
+def _flat(current_id: str):
+    """2026-12-19 사용자 결정: 아이콘 레일·접는 폴더 없이 모든 메뉴를 업무별 소제목 아래 한 줄 목록으로 항상 펼친다."""
+    import store_db
+    cur_hub = (hub_of(current_id) or (current_id, ""))[0]
+    try:
+        waiting = len(store_db.requests(store_db.PENDING))
+    except Exception:          # 저장소를 못 열면 숫자 없이
+        waiting = 0
+    for leaf in rail_by_id("home").majors[0].mids[0].leaves:      # 오늘 현황 · 일일 마감 리포트 · 운영 달력
+        _leaf_button(leaf, cur_hub, "nav")
+    _leaf_button(get_leaf("agent"), cur_hub, "nav")
+    _section("매장 소통")
+    for lid, title in COMM:
+        n = waiting if lid == "hr-swap" else 0
+        _leaf_button(get_leaf(lid), current_id, "comm", label=f"{title}  :blue[**{n}**]" if n else title)
+    favs = [get_leaf(i) for i in ss.favorites if has_leaf(i)]
+    if favs:
+        _section("즐겨찾기")
+        for leaf in favs:
+            _leaf_button(leaf, cur_hub, "fav")
+    for rail in RAILS:
+        if rail.id in ("home", "agent", FAV_RAIL):
+            continue
+        _section(rail.label)
+        for major in rail.majors:
+            for mid in major.mids:
+                for leaf in mid.leaves:
+                    if leaf.id in [c[0] for c in COMM]:        # 매장 소통으로 올렸다
+                        continue
+                    _leaf_button(leaf, cur_hub, "nav")
+
+
 def render_sidebar(current_id: str):
-    active = ss.rail or rail_of(current_id).id
     with st.sidebar:
-        if is_mobile():     # 좁은 화면: 아이콘을 가로 한 줄로, 그 아래에 서브 패널
-            with st.container(horizontal=True, horizontal_alignment="distribute"):
-                _rail_buttons(active)
-            _panel_body(active, current_id)
-        else:               # 레일(좁은 열) | 서브 패널
-            rail_col, panel_col = st.columns([1, 6], gap="xsmall")
-            with rail_col:
-                _rail_buttons(active)
-            with panel_col:
-                _panel_body(active, current_id)
+        query = st.text_input("메뉴 검색", key="menu_query", placeholder="메뉴 검색", icon=":material/search:",
+                              label_visibility="collapsed")
+        if query.strip():
+            found = search(query)
+            st.caption(f"검색 결과 {len(found)}건")
+            for leaf in found:
+                _leaf_button(leaf, current_id, "sr", " › ".join(breadcrumb(leaf.id)[:2]))
+            if not found:
+                st.caption("일치하는 메뉴가 없어요.")
+        else:
+            _flat(current_id)
         st.divider()
         st.caption(f":material/database: {DATASET_LABEL}")

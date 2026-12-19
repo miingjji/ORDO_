@@ -87,16 +87,37 @@ class AppFlowTest(TempDB):
         staff = self._login_staff(name, "1234")
         self.assertEqual(staff.session_state["user"]["role"], "staff")
         self.assertEqual(len(staff.sidebar.button), 0)               # 관리자 메뉴가 없다
+        for tab in ("홈", "스케줄", "소식", "채팅"):                    # 아래 탭을 모두 열어 본다
+            staff.session_state["staff_nav"] = tab
+            staff.run()
+            self.assertFalse(staff.exception, tab)
+        staff.session_state["staff_nav"] = "스케줄"                  # 주 넘기기
+        staff.run()
+        staff.button(key="wk_prev").click().run()
+        self.assertFalse(staff.exception)
+        staff.session_state["staff_open"] = "교육"                   # 홈 교육 카드로 들어가는 교육 화면
+        staff.run()
+        self.assertFalse(staff.exception)
+        staff.session_state["staff_open"] = None
+        staff.session_state["staff_nav"] = "신청"
+        staff.run()
         staff.button(key="staff_send").click().run()
         self.assertFalse(staff.exception)
         [r] = store_db.requests(store_db.PENDING)
         self.assertEqual(r["name"], name)
+        self.assertEqual(store_db.chat()[-1]["kind"], "request")        # 채팅방에 신청 알림이 올라간다
+        staff.session_state["staff_nav"] = "채팅"
+        staff.run()
+        staff.text_input(key="chat_text").input("내일 대타 가능해요")
+        staff.button(key="chat_send").click().run()
+        self.assertEqual(store_db.chat()[-1]["body"], "내일 대타 가능해요")
 
         admin = AppTest.from_string(ADMIN, default_timeout=120).run()
         self.assertFalse(admin.exception)
         self.assertEqual(store_db.requests()[0]["status"], "대기")    # 화면을 연 것만으로는 확정되지 않는다
         admin.button(key=f"hr_req_승인_{r['id']}").click().run()
         self.assertEqual(store_db.requests()[0]["status"], "승인")
+        self.assertEqual(store_db.chat()[-1]["kind"], "decision")       # 승인 결과도 채팅방에
 
     def test_대기_신청이_여러_건이어도_추천이_모두_뜬다(self):
         r = sa._foh_rows()

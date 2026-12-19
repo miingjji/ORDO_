@@ -9,7 +9,7 @@ import training_agent as ta
 from menu import Leaf
 from state import get_today
 from views import register
-from views.common import no_data
+from views.common import lead, no_data
 
 EXAMPLES = [
     "김OO 알바생, 서버인데 스탠바이 때 짜사이 생강채 위치를 자주 틀려",
@@ -100,8 +100,9 @@ def training(leaf: Leaf):
     ss.setdefault("tr_history", [])
     key = _api_key()
     roster, staff = _staff(get_today())
-    st.caption(":material/menu_book: 관리자가 '누가 · 어떤 부분이 부족한지' 적으면, 에이전트가 그 역할의 매뉴얼 쪽을 찾아 1:1 교육자료를 만들어요. "
-               "매뉴얼에 없는 내용은 만들지 않고, 모든 항목에 매뉴얼 쪽번호를 붙여요. 직원 이름은 LLM 으로 보내지 않아요.")
+    lead("누가 · 어떤 부분이 부족한지 적으면 매뉴얼 근거로 1:1 교육자료를 만들어요.",
+         "에이전트가 그 역할의 매뉴얼 쪽을 찾아 만들어요. 매뉴얼에 없는 내용은 만들지 않고, 모든 항목에 매뉴얼 쪽번호를 붙여요. "
+         "직원 이름은 LLM 으로 보내지 않아요.", ":material/menu_book:", key="training")
     if not key:
         st.info("OpenRouter API 키(OPENROUTER_API_KEY)가 없어 교육자료를 생성하지 않고, 찾은 매뉴얼 원문만 모아 보여 드려요. "
                 "fb_agent/.streamlit/secrets.toml 에 키를 넣으면 생성돼요.", icon=":material/key_off:")

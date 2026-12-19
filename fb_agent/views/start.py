@@ -83,6 +83,8 @@ def _open(leaf_id: str):
 
 # ---------------- 지표 ----------------
 def _sales_kpis(today: date) -> list[tuple]:
+    if today > sd.last_date():                    # 실제 자료가 끝난 뒤: 오늘·이번 달은 예측으로 (화면 기준을 '오늘'로 맞춘다)
+        return _forecast_kpis(today)
     ref = sd.latest_day(today)
     if ref is None:
         return [("매출", "데이터 없음", None, None, None), ("객수", "데이터 없음", None, None, None)]
@@ -96,6 +98,25 @@ def _sales_kpis(today: date) -> list[tuple]:
         (f"{when} 매출", won_short(now["sales"]), delta(now["sales"], prev["sales"]) if prev else None, list(hist["sales"]), None),
         (f"{when} 객수 · 객단가 {won_short(now['ticket'])}", f"{now['customers']:,}명", delta(now["customers"], prev["customers"]) if prev else None,
          list(hist["customers"]), "객단가 = 순매출 ÷ 객수"),
+    ]
+
+
+def _forecast_kpis(today: date) -> list[tuple]:
+    import calendar
+    end = today.replace(day=calendar.monthrange(today.year, today.month)[1])
+    fc = sd.forecast_daily(end).assign(d=lambda t: t["date"].dt.date).set_index("d")["sales"]
+    hist = sd.daily(sd.last_date() - timedelta(days=27), sd.last_date())
+    spark = list(hist["sales"]) + [float(v) for k, v in fc.items() if k <= today]
+    week = fc.get(today - timedelta(days=7)) or sd.day_sales(today - timedelta(days=7)) and sd.day_sales(today - timedelta(days=7))["sales"]
+    now = fc.get(today)
+    first = today.replace(day=1)
+    month = float(sd.daily(first, sd.last_date())["sales"].sum()) + float(fc[[k >= first for k in fc.index]].sum())
+    pm_end = first - timedelta(days=1)
+    prev = float(sd.daily(pm_end.replace(day=1), pm_end)["sales"].sum())
+    tip = f"실제 자료는 {sd.last_date():%m/%d}까지라 그 뒤는 매출 예측 모델 값이에요 (평균 오차 약 {sd.FORECAST_ERR}%)."
+    return [
+        ("오늘 예상 매출", won_short(now) if now else "휴점", f"{(now - week) / week * 100:+.1f}% 전주" if now and week else None, spark, tip),
+        (f"{today.month}월 예상 매출", won_short(month), f"{(month - prev) / prev * 100:+.1f}% 전월" if prev else None, spark, tip),
     ]
 
 

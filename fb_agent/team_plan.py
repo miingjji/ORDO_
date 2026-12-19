@@ -74,6 +74,29 @@ def _pattern(hist: pd.DataFrame, closed) -> dict:
     return out
 
 
+def _own_pattern(hist: pd.DataFrame, name: str) -> tuple[dict, float | None]:
+    """복귀자: 지난달에 없던 사람은 그 사람이 마지막으로 일한 기록에서 평소 패턴을 가져온다.
+    ({요일유형: (코드, 시간, 일한 횟수)}, 주당 근무일) — 요일 유형마다 그 사람이 나온 최근 4번 중 2번 이상 일한 경우."""
+    dt = sa._sf().day_type
+    me = hist[(hist["이름"] == name) & hist["집계"]]
+    if me.empty:
+        return {}, None
+    out = {}
+    for t, g in me.groupby(me["date"].map(dt)):
+        w = g.sort_values("date").tail(PATTERN_LOOKBACK)
+        w = w[w["종류"].isin(WORK)]
+        if len(w) >= PATTERN_MIN:
+            code = Counter(w["원문"].astype(str)).most_common(1)[0][0]
+            out[int(t)] = (code, float(w[w["원문"].astype(str) == code]["근무시간"].median()), len(w))
+    work = me[me["종류"].isin(WORK)]
+    if work.empty:
+        return out, None
+    last = work["date"].max()
+    mon = last - timedelta(days=last.weekday())
+    per = [int(((work["date"] >= mon - timedelta(weeks=k)) & (work["date"] < mon - timedelta(weeks=k - 1))).sum()) for k in range(PATTERN_LOOKBACK, 0, -1)]
+    return out, float(pd.Series(per).median())
+
+
 def _weekly_days(hist: pd.DataFrame, before: date) -> dict:
     """{이름: 최근 4주(월~일) 주당 근무일 중앙값}. 사람마다 쉬는 요일이 돌아가므로 요일 패턴만 이어 붙이면 근무일이 늘어난다."""
     mon = before - timedelta(days=before.weekday())
@@ -141,7 +164,13 @@ def build(ym: str, dept: str = "FOH", availability: dict | None = None, new_hire
             people.append({"이름": name, "직급": kind, "구분": kind, "직급순위": rank_pt + 1, "부서": dept, "주부서": dept})
     by_name = {p["이름"]: p for p in people}
     pat = _pattern(hist, sc.is_closed)
-    base = _base(ym, people, pat, _weekly_days(hist, date.fromisoformat(f"{ym}-01")), sc.is_closed)
+    weekly = _weekly_days(hist, date.fromisoformat(f"{ym}-01"))
+    for name, _kind in new_hires:            # 복귀자는 본인의 마지막 근무 기록 패턴 (기록이 없는 신입은 빈 칸)
+        if name not in known and name not in pat:
+            own, per_week = _own_pattern(hist, name)
+            if own:
+                pat[name], weekly[name] = own, per_week or 7
+    base = _base(ym, people, pat, weekly, sc.is_closed)
     hours_hist, sales = sa.daily_hours(dept), sa.sales_history()
     model = sa.fit(hours_hist, sales, date.fromisoformat(f"{ym}-01"))
     dt = sa._sf().day_type
@@ -159,8 +188,8 @@ def build(ym: str, dept: str = "FOH", availability: dict | None = None, new_hire
         for p in people:
             n = p["이름"]
             if n in trainees:
-                if avail[n] == EXTRA:
-                    code, h = _usual_shift(n, hist, t, p["구분"])
+                if avail[n] == EXTRA or (n in base[d] and avail[n] != UNABLE):
+                    code, h = base[d][n] if n in base[d] else _usual_shift(n, hist, t, p["구분"])
                     day[n] = (code, TRAINING, h, "교육 동반 근무")
                     changes.append({"날짜": d, "이름": n, "변경": f"교육 {code}", "이유": "Guide 수료 전이라 혼자 맡지 않는 동반 근무로만 넣었어요(필요 시간에 안 셈)."})
                 else:

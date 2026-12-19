@@ -60,7 +60,6 @@ ICON_PHONE = _icon('<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d
 
 HERO = """
 <div class="lp-hero-copy" id="top">
-  <p class="lp-eyebrow">Store Operations Agent · Order + Orderly</p>
   <h1>복잡한 매장 운영을<br>체계적으로 정돈합니다.</h1>
   <p class="lp-lead">관리자가 매일 하는 세 가지 판단 — 얼마나 발주할지, 누구를 언제 넣을지, 신입을 어디까지 가르쳤는지 —
   를 매장 데이터와 매뉴얼을 근거로 돕습니다. 결정과 승인은 사람이 합니다.</p>
@@ -78,21 +77,19 @@ HERO = """
 
 DECISIONS = """
 <section class="lp-sec" id="decisions"><div class="lp-wrap">
-  <p class="lp-kicker">매일 하는 세 가지 판단</p>
   <h2>감으로 하던 결정을 근거와 함께</h2>
   <div class="lp-grid3">
-    <article><span class="n">01</span><h3>얼마나 발주할까</h3>
+    <article><h3>얼마나 발주할까</h3>
       <p>품목별 발주 이력·입고 기록·월말 실사에서 이어 계산한 재고로 발주 여부와 수량을 추천합니다.</p></article>
-    <article><span class="n">02</span><h3>누구를 언제 넣을까</h3>
+    <article><h3>누구를 언제 넣을까</h3>
       <p>시간대별 예상 매출과 휴대폰으로 들어온 신청을 보고 승인 권장 · 대체 후 승인 · 보류 권장을 이유와 함께 준비합니다.</p></article>
-    <article><span class="n">03</span><h3>신입을 어디까지 가르쳤나</h3>
+    <article><h3>신입을 어디까지 가르쳤나</h3>
       <p>매장 매뉴얼로 만든 교육 자료와 문제로 진도와 약점을 보고, 교육을 마치지 않은 직원은 혼자 배치하지 않습니다.</p></article>
   </div>
 </div></section>"""
 
 MODULES = """
 <section class="lp-sec alt" id="modules"><div class="lp-wrap">
-  <p class="lp-kicker">세 모듈</p>
   <h2>하나의 매출 예측이 발주와 근무를 잇습니다</h2>
   <div class="lp-mods">
     <article><header><b>ORDO Supply</b><span>발주 · 재고 · 관리자 웹</span></header>
@@ -111,7 +108,7 @@ FOOT = """
 <footer class="lp-foot"><div class="lp-wrap">
   <img src="{logo}" alt="ORDO">
   <span>Business Agent Design 기말 프로젝트 · 수원점 실제 데이터로 동작합니다</span>
-  <a href="#login">로그인 ↑</a>
+  <a href="#login">로그인</a>
 </div></footer>"""
 
 
@@ -127,6 +124,6 @@ def render(login_box):
                 login_box()
     st.html(DECISIONS + MODULES)
     cells = "".join(f'<div><b>{n}</b><span>{t}</span><em>{d}</em></div>' for n, t, d in facts())
-    st.html(f'<section class="lp-sec" id="data"><div class="lp-wrap"><p class="lp-kicker">실제 데이터</p>'
+    st.html(f'<section class="lp-sec" id="data"><div class="lp-wrap">'
             f'<h2>가상 값 없이, 매장의 기록으로</h2><div class="lp-facts">{cells}</div></div></section>')
     st.html(FOOT.replace("{logo}", _logo("logo-on-light.svg")))

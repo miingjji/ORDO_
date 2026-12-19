@@ -43,7 +43,11 @@ CSS = f"""
 h1 {{ color: {HEADING}; letter-spacing: -0.02em; line-height: 1.25; padding-bottom: 0.1rem; text-wrap: balance; }}
 h2, h3, h4 {{ color: {HEADING}; letter-spacing: -0.015em; text-wrap: balance; }}
 h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
-[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{ color: {MUTED}; opacity: 1 !important; }}   /* 기본 캡션은 투명도 0.6이라 대비가 낮다 */
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{ color: {SUBTLE}; opacity: 1 !important; }}   /* 기본 캡션은 투명도 0.6이라 대비가 낮다. 회색 바탕 위에서도 4.5:1 이 넘게 진한 회색 */
+/* 안내·완료 상자는 정상 상태라 파랑·초록을 입히지 않는다(흰 면 + 회색 글자). 주의·오류만 색을 쓴다 */
+[data-testid="stAlertContainer"]:has(> [data-testid="stAlertContentInfo"]),
+[data-testid="stAlertContainer"]:has(> [data-testid="stAlertContentSuccess"]) {{ background: {SURFACE}; color: {INK}; border: 1px solid {LINE}; }}
+[data-testid="stAlertContentInfo"] [data-testid="stIconMaterial"], [data-testid="stAlertContentSuccess"] [data-testid="stIconMaterial"] {{ color: {FAINT}; }}
 
 /* ---- 면: 회색 바탕 위 흰 면. 테두리·그림자 없이 톤 차이로 나눈다 ---- */
 [class*="st-key-kpi-"], .st-key-filterbar, [data-testid="stForm"], [class*="st-key-panel-"] {{ {PANEL} }}
@@ -70,6 +74,15 @@ h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
 [class*="st-key-kpi-"] [data-testid="stMetricValue"], [class*="st-key-kpi-"] [data-testid="stMetricDelta"] {{ justify-content: flex-start; }}
 [class*="st-key-kpi-"] [data-testid="stMetricDelta"] > div {{ white-space: normal; overflow: visible; text-overflow: clip; }}
 [class*="st-key-kpi-"] [data-testid="stMetricValue"] {{ color: {HEADING}; font-size: clamp(1.35rem, 1.7vw, 1.7rem); letter-spacing: -0.02em; }}
+.chart-insight {{ font-size: 0.88rem; color: {MUTED}; margin: 0.1rem 0 -0.3rem; font-variant-numeric: tabular-nums; }}
+.chart-insight b {{ color: {INK}; font-weight: 650; margin-right: 0.2rem; }}
+.chart-insight span {{ color: #D1D6DB; margin: 0 0.55rem; }}
+[class*="st-key-kpirow-"] {{ align-items: stretch; }}
+[class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"] {{ align-self: stretch; display: flex; }}
+[class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"] > [class*="st-key-kpi-"] {{ flex: 1 1 auto; }}
+/* 상태 표시(긴급·지금·승인 권장 …)는 글자 색으로만 말한다. 옅은 색 배경 알약은 쓰지 않는다 */
+.stMarkdownBadge {{ background: transparent !important; padding-inline: 0 !important; font-weight: 650; }}
+[data-testid="stMetricDelta"] {{ background: transparent !important; padding-inline: 0 !important; }}
 .kpi-chip {{ display: inline-flex; align-items: center; justify-content: center; }}
 .kpi-chip span {{ font-family: "Material Symbols Rounded", "Material Symbols Outlined"; font-size: 1.3rem; line-height: 1;
   font-weight: normal; font-variation-settings: "FILL" 0, "wght" 300; }}
@@ -133,7 +146,17 @@ button:focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 [data-testid="stSidebar"] button[kind="secondary"] {{ background: {SIDE_HOVER}; color: {SIDE_TEXT}; border-color: transparent; }}
 [data-testid="stSidebar"] [class*="st-key-rail_"] button {{ padding-inline: 0; justify-content: center; }}   /* 아이콘만 든 좁은 레일 버튼: 안쪽 여백이 크면 아이콘 칸이 줄어 잘린다 */
 [data-testid="stSidebar"] [class*="st-key-rail_"] button[kind="primary"] {{ background: {TINT}; color: {ACCENT_DARK}; }}
+[data-testid="stSidebar"] [class*="st-key-rail_"] button {{ min-height: 2.6rem; }}
+[data-testid="stSidebar"] [class*="st-key-rail_"] button span[role="img"] {{ font-size: 1.3rem; line-height: 1; vertical-align: middle !important; }}   /* 아이콘만으로 찾는 레일이라 크게 */
+[data-testid="stSidebar"] [class*="st-key-rail_"] button[kind="tertiary"] {{ color: {SUBTLE}; }}
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {{ color: {SIDE_MUTED}; }}
+[data-testid="stSidebar"] .nav-sec {{ font-size: 0.74rem; font-weight: 700; color: {SIDE_MUTED}; margin: 0.9rem 0 0.15rem 0.7rem; letter-spacing: 0.02em; }}
+[data-testid="stSidebar"] button {{ min-height: 2.2rem; padding-block: 0.25rem; }}
+[data-testid="stSidebar"] button [data-testid="stIconMaterial"] {{ font-size: 1.15rem; color: {SUBTLE}; margin-right: 0.15rem; }}
+[data-testid="stSidebar"] button[kind="primary"] [data-testid="stIconMaterial"] {{ color: {ACCENT_DARK}; }}
+[class*="st-key-leadrow"] {{ gap: 0.4rem !important; align-items: center; }}
+[class*="st-key-leadrow"] [data-testid="stCaptionContainer"] p {{ color: {INK}; font-size: 0.9rem; }}
+[class*="st-key-leadrow"] [data-testid="stPopover"] button {{ min-height: 1.6rem; padding: 0 0.5rem; font-size: 0.8rem; color: {ACCENT_DARK}; }}
 [data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: transparent; border: 0; box-shadow: none; }}   /* 메뉴 묶음은 테두리 없이 */
 [data-testid="stSidebar"] [data-testid="stExpander"] summary {{ color: {INK}; padding-block: 0.4rem; }}
 [data-testid="stSidebar"] [data-testid="stExpander"] summary:hover {{ color: {HEADING}; }}
@@ -178,7 +201,7 @@ button:focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 .st-key-chatbox-page {{ height: 100% !important; }}
 [data-testid="stLayoutWrapper"]:has(> .st-key-task-body) {{ height: max(300px, calc(100dvh - 25.2rem)) !important; flex: 0 0 max(300px, calc(100dvh - 25.2rem)) !important; }}
 .st-key-task-body {{ height: 100% !important; }}
-[data-testid="stLayoutWrapper"]:has(> .st-key-chatbox-home) {{ height: max(90px, calc(100dvh - 46.5rem)) !important; flex: 0 0 max(90px, calc(100dvh - 46.5rem)) !important; }}
+[data-testid="stLayoutWrapper"]:has(> .st-key-chatbox-home) {{ height: max(90px, calc(100dvh - 44.25rem)) !important; flex: 0 0 max(90px, calc(100dvh - 44.25rem)) !important; }}   /* 아래 끝을 왼쪽 할 일 칸과 맞춘다 */
 .st-key-chatbox-home {{ height: 100% !important; }}
 [data-testid="stLayoutWrapper"]:has(> .st-key-toc-body) {{ height: max(260px, calc(100dvh - 34.4rem)) !important; flex: 0 0 max(260px, calc(100dvh - 34.4rem)) !important; }}
 .st-key-toc-body {{ height: 100% !important; }}
@@ -202,8 +225,8 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 /* ---- 월간 근무표: 이름·합계·날짜 고정, 휴무는 회색, 연차·대휴는 파랑 글자, 주말 열은 옅은 회색 ---- */
 .roster-legend {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; font-size: 0.82rem; color: {SUBTLE}; }}
 .roster-legend .k {{ display: inline-flex; align-items: center; justify-content: center; min-width: 2.6rem; height: 1.5rem; padding: 0 0.4rem; border: 1px solid {LINE}; border-radius: 6px; background: {SURFACE}; color: {HEADING}; font-weight: 600; margin-left: 0.5rem; }}
-.roster-legend .k.off {{ background: #F2F4F6; color: #8B95A1; }} .roster-legend .k.leave {{ background: {TINT}; color: {ACCENT_DARK}; }}
-.roster-legend .k.na {{ background: repeating-linear-gradient(135deg, #F9FAFB 0 4px, #EEF0F3 4px 5px); }}
+.roster-legend .k.off {{ background: #F2F4F6; color: #8B95A1; }} .roster-legend .k.leave {{ background: {SURFACE}; color: {ACCENT_DARK}; }}
+.roster-legend .k.na {{ background: #F2F4F6; border-color: #F2F4F6; }}
 .roster-legend em {{ font-style: normal; color: {FAINT}; margin-left: auto; }}
 .roster {{ max-height: calc(100dvh - 20rem); min-height: 320px; overflow: auto; background: {SURFACE}; border: 1px solid {LINE}; border-radius: 12px; }}
 .roster table {{ border-collapse: separate; border-spacing: 0; font-size: 0.84rem; min-width: 100%; }}
@@ -222,12 +245,15 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 .roster td.c.we {{ background: #FAFBFC; }}
 .roster td.c.now {{ background: #F4F8FF; }}
 .roster td.c.off {{ color: #B0B8C1; font-weight: 400; }}
-.roster td.c.leave {{ color: {ACCENT_DARK}; font-weight: 600; background: {TINT}; }}
-.roster td.c.na {{ background: repeating-linear-gradient(135deg, #F9FAFB 0 4px, #EEF0F3 4px 5px); }}
-.roster td.c.ordo-add {{ box-shadow: inset 0 0 0 2px {ACCENT}; }} .roster td.c.ordo-cut {{ box-shadow: inset 0 0 0 2px #B0B8C1; }}
-.roster-legend .k.ordo-add {{ box-shadow: inset 0 0 0 2px {ACCENT}; }} .roster-legend .k.ordo-cut {{ box-shadow: inset 0 0 0 2px #B0B8C1; }}
+.roster td.c.leave {{ color: {ACCENT_DARK}; font-weight: 650; }}   /* 연차·대휴는 글자 색으로만 (칸을 칠하면 형광펜처럼 보인다) */
+.roster td.c.na {{ background: #F7F8FA; }}
+/* ORDO 가 바꾼 칸: 굵은 테두리 대신 글자 색 + 칸 아래 짧은 선 */
+.roster td.c.ordo-add {{ color: {ACCENT_DARK}; font-weight: 700; box-shadow: inset 0 -2px 0 {ACCENT}; }}
+.roster td.c.ordo-cut {{ color: {FAINT}; text-decoration: line-through; box-shadow: inset 0 -2px 0 #B0B8C1; }}
+.roster-legend .k.ordo-add {{ color: {ACCENT_DARK}; box-shadow: inset 0 -2px 0 {ACCENT}; }} .roster-legend .k.ordo-cut {{ color: {FAINT}; text-decoration: line-through; box-shadow: inset 0 -2px 0 #B0B8C1; }}
 .roster tbody tr:not(.sec):hover td {{ background-color: #F7F9FC; }}
-.roster tr.sec td {{ background: #F9FAFB; color: {MUTED}; font-weight: 700; font-size: 0.8rem; height: auto; padding-block: 0.35rem; border-top: 1px solid {LINE}; }}
+.roster tr.sec td {{ background: #F2F4F6; color: {INK}; font-weight: 700; font-size: 0.82rem; height: auto; padding-block: 0.4rem; border-top: 1px solid {LINE}; border-bottom: 1px solid {LINE}; }}
+.roster tr.pt .nm {{ background: #F9FAFB; }}   /* PT 묶음은 이름 칸을 옅은 회색으로 직원과 구분 */
 .roster tfoot td {{ position: sticky; bottom: 0; z-index: 1; background: #F9FAFB; border-top: 1px solid {LINE}; font-weight: 700; color: {HEADING}; padding-block: 0.45rem; }}
 .roster tfoot .nm, .roster tfoot .tot {{ z-index: 3; background: #F9FAFB; color: {MUTED}; font-size: 0.8rem; }}
 /* (Streamlit 은 높이 칸의 바깥 래퍼에 flex: 0 0 <높이>px 를 박아 두므로 래퍼 쪽을 바꿔야 한다) */
@@ -257,7 +283,6 @@ html {{ scroll-behavior: smooth; }}
 .lp-cta:hover {{ background: #333D4B; }}
 
 .st-key-lp-hero {{ max-width: 1180px; margin: 0 auto; padding: clamp(3rem, 9vh, 6rem) 2rem clamp(3rem, 8vh, 5rem); box-sizing: border-box; }}
-.lp-eyebrow {{ margin: 0 0 1.1rem; color: {ACCENT_DARK}; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; }}
 .lp-hero-copy h1 {{ margin: 0 0 1.25rem; padding: 0; color: {HEADING}; font-size: clamp(2.3rem, 4.2vw, 3.5rem); font-weight: 800; line-height: 1.22; letter-spacing: -0.03em; }}
 .lp-lead {{ margin: 0 0 2rem; color: {SUBTLE}; font-size: 1.08rem; line-height: 1.75; max-width: 34rem; }}
 .lp-who {{ display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; max-width: 36rem; }}
@@ -271,8 +296,22 @@ html {{ scroll-behavior: smooth; }}
 .lp-who li {{ position: relative; padding-left: 1.1rem; color: {INK}; font-size: 0.92rem; line-height: 1.45; }}
 .lp-who li::before {{ content: ""; position: absolute; left: 0.1rem; top: 0.55em; width: 0.4rem; height: 0.4rem; border-radius: 2px; background: {ACCENT}; }}
 
+@media (max-width: 640px) {{   /* 휴대폰: 로그인 상자를 맨 위로, 소개는 그 아래 짧게 */
+  .lp-nav .lp-wrap {{ height: 3.5rem; padding: 0 1.1rem; }}
+  .lp-links, .lp-cta {{ display: none !important; }}
+  .lp-brand img {{ height: 30px; }}
+  .st-key-lp-hero {{ padding: 1.1rem 1rem 2rem; }}
+  .st-key-lp-hero [data-testid="stHorizontalBlock"] {{ flex-direction: column-reverse !important; gap: 1.75rem; }}
+  .st-key-lp-hero [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 100% !important; min-width: 0; }}
+  .st-key-login-box {{ max-width: none !important; margin: 0 !important; padding: 1.4rem 1.2rem 1.2rem !important; box-shadow: none !important; border-radius: 14px; }}
+  .login-head h1 {{ font-size: 1.35rem !important; }}
+  .lp-hero-copy h1 {{ font-size: 1.6rem; margin-bottom: 0.75rem; }}
+  .lp-lead {{ font-size: 0.95rem !important; }}
+  .lp-who {{ display: none; }}
+  .lp-sec {{ padding: 2.5rem 1.1rem !important; }}
+  .st-key-login-box [data-testid="stTextInputRootElement"] input {{ font-size: 16px; }}   /* iOS 가 입력할 때 화면을 확대하지 않게 */
+}}
 .st-key-login-box {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 16px; padding: 2rem 2rem 1.75rem; box-shadow: 0 12px 32px rgba(25,31,40,0.07); gap: 0.6rem; max-width: 26rem; margin-left: auto; }}
-.login-head span {{ display: block; color: {ACCENT_DARK}; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.3rem; }}
 .login-head h1 {{ margin: 0 0 0.4rem; padding: 0; font-size: 1.7rem; font-weight: 700; color: {HEADING}; letter-spacing: -0.02em; }}
 .st-key-login-box [data-testid="InputInstructions"] {{ display: none; }}
 .st-key-login-box [data-testid="stForm"] {{ border: 0; padding: 0; background: transparent; }}
@@ -290,12 +329,10 @@ html {{ scroll-behavior: smooth; }}
 
 .lp-sec {{ padding: clamp(3.5rem, 9vh, 5.5rem) 0; border-top: 1px solid {LINE}; scroll-margin-top: 4.25rem; }}
 .lp-sec.alt {{ background: #F7F8FA; }}
-.lp-kicker {{ margin: 0 0 0.6rem; color: {ACCENT_DARK}; font-size: 0.85rem; font-weight: 700; }}
 .lp-sec h2 {{ margin: 0 0 2.25rem; padding: 0; color: {HEADING}; font-size: clamp(1.6rem, 2.6vw, 2.15rem); font-weight: 800; letter-spacing: -0.02em; }}
 .lp-grid3 {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }}
 .lp-grid3 article {{ border-top: 2px solid {HEADING}; padding-top: 1.25rem; }}
-.lp-grid3 .n {{ color: {FAINT}; font-weight: 700; font-size: 0.85rem; font-variant-numeric: tabular-nums; }}
-.lp-grid3 h3 {{ margin: 0.5rem 0 0.6rem; padding: 0; color: {HEADING}; font-size: 1.25rem; font-weight: 700; }}
+.lp-grid3 h3 {{ margin: 0 0 0.6rem; padding: 0; color: {HEADING}; font-size: 1.25rem; font-weight: 700; }}
 .lp-grid3 p {{ margin: 0; color: {SUBTLE}; line-height: 1.7; font-size: 0.97rem; }}
 .lp-mods {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }}
 .lp-mods article {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 14px; padding: 1.5rem 1.5rem 1.25rem; }}

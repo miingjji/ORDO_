@@ -11,7 +11,7 @@ from style import ACCENT, LINE
 import store_db
 from menu import Leaf
 from views import register
-from views.common import no_data
+from views.common import lead, kpis, no_data
 
 REVIEW_N = 30          # 매장 경험자 검토용으로 뽑는 문항 수
 OPTION_CSS = f"""<style>
@@ -197,8 +197,9 @@ def guide_progress(leaf: Leaf):
         st.warning("문항 파일 점검에서 문제가 있어요: " + " / ".join(b.problems[:5]))
     rows = store_db.guide_all()
     names = sorted(set(rows) | store_db.names_with_pin())
-    st.caption(f"직원 휴대폰 '교육' 탭의 진도예요. 단계 {len(b.stages)}개({' → '.join(s.name for s in b.stages)}) → 모의고사"
-               f"(합격 {round(b.pass_mock * 100)}점). 문항 {sum(len(c.questions) for c in b.concepts.values())}개, 모두 매뉴얼·신입 시험지 근거가 있어요.")
+    lead("직원 휴대폰 '교육' 탭의 진도예요.",
+         f"단계 {len(b.stages)}개({' → '.join(s.name for s in b.stages)}) → 모의고사(합격 {round(b.pass_mock * 100)}점). "
+         f"문항 {sum(len(c.questions) for c in b.concepts.values())}개, 모두 매뉴얼·신입 시험지 근거가 있어요.", ":material/school:", key="guide")
     if not names:
         return no_data("아직 교육을 시작한 직원이 없어요. 직원 접속 번호를 만들면 휴대폰에서 교육을 시작할 수 있어요.")
     table = []
@@ -210,7 +211,14 @@ def guide_progress(leaf: Leaf):
                       "한 번에 맞힌 비율": None if s["1차 정답률"] is None else round(s["1차 정답률"] * 100),
                       "모의고사": None if s["모의고사"] is None else round(s["모의고사"] * 100),
                       "복습 필요": ", ".join(s["복습 필요"]), "마지막 학습": at})
-    st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch",
+    t = pd.DataFrame(table)
+    done = int((t["수료"] == "수료").sum())
+    first = t["한 번에 맞힌 비율"].dropna()
+    review = t[t["복습 필요"] != ""]
+    kpis([("교육 대상", f"{len(t)}명", None), ("수료", f"{done}명", f"{len(t) - done}명 진행 중"),
+          ("한 번에 맞힌 비율", f"{first.mean():.0f}%" if len(first) else "-", "평균"),
+          ("복습 필요", f"{len(review)}명", None)], key="guide")
+    st.dataframe(t, hide_index=True, width="stretch",
                  column_config={"한 번에 맞힌 비율": st.column_config.NumberColumn(format="%d%%"),
                                 "모의고사": st.column_config.NumberColumn(format="%d점")})
 

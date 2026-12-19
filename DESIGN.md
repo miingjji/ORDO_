@@ -23,7 +23,7 @@ colors:
 typography:
   display:
     fontFamily: "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
-    fontSize: "1.6rem"
+    fontSize: "1.75rem"
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "-0.02em"
@@ -34,17 +34,17 @@ typography:
     letterSpacing: "-0.015em"
   title:
     fontFamily: "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
-    fontSize: "1.05rem"
+    fontSize: "1.1rem"
     fontWeight: 650
     letterSpacing: "-0.015em"
   panel-title:
     fontFamily: "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
-    fontSize: "1.02rem"
+    fontSize: "1.1rem"
     fontWeight: 700
     letterSpacing: "-0.015em"
   metric:
     fontFamily: "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
-    fontSize: "clamp(1.35rem, 1.7vw, 1.7rem)"
+    fontSize: "clamp(1.45rem, 1.75vw, 1.75rem)"
     fontWeight: 700
     letterSpacing: "-0.02em"
     fontFeature: "tnum"
@@ -168,8 +168,8 @@ components:
     textColor: "{colors.ink-subtle}"
     width: "276px"
   sidebar-menu-selected:
-    backgroundColor: "{colors.ground}"
-    textColor: "{colors.ink-heading}"
+    backgroundColor: "{colors.blue-tint}"
+    textColor: "{colors.blue-deep}"
     rounded: "{rounded.control}"
   sidebar-rail-selected:
     backgroundColor: "{colors.blue-tint}"
@@ -226,7 +226,7 @@ components:
 차트는 config.toml의 chartCategoricalColors(파랑과 회색만 번갈아)와 chartSequentialColors(연한 파랑에서 진한 파랑까지 10단계)를 쓴다. 첫 화면 지표 칸의 추이 선은 회색으로 낮춰 색은 증감 글자만 낸다.
 
 ### Named Rules
-**The One Blue Rule.** 파랑은 한 가지 계열(blue / blue-deep / blue-tint)뿐이고, 누르는 것과 고른 것에만 쓴다. 상태나 장식에 파랑을 쓰지 않는다.
+**The One Blue Rule.** 파랑은 한 가지 계열(blue / blue-deep / blue-tint)뿐이고, 누르는 것과 고른 것, 그리고 사이드바 업무 구역 제목에만 쓴다(2026-12-19 사용자 요청). 상태나 장식에 파랑을 쓰지 않는다.
 
 **The Problems Only Rule.** 빨강·주황은 문제가 있는 곳(긴급·주의·나빠진 지표)에만 쓴다. 정상 상태와 0건은 무채색으로 둔다. 문제는 색만이 아니라 '긴급', '지금 발주' 같은 글자로도 말한다.
 
@@ -239,11 +239,12 @@ components:
 **Character:** 한 가족의 굵기(400·600·650·700)와 크기만으로 위계를 만든다. 기본 글자 15px, 제목은 자간을 좁혀(-0.015 ~ -0.02em) 단단하게 하고 줄은 균형 있게 나눈다(text-wrap: balance).
 
 ### Hierarchy
-- **Display** (700, 1.6rem, 1.25): 화면 제목(h1).
+- **Display** (700, 1.75rem, 1.25): 화면 제목(h1). 첫 화면도 같은 크기. 경로는 제목 아래 0.85rem 보조 회색.
 - **Headline** (700, 1.3rem): 구역 제목(h2).
-- **Title** (650, 1.05rem): 소제목(h3).
-- **Panel Title** (700, 1.02rem): 패널 머리('오늘 할 일', '이번 주').
-- **Metric** (700, 화면 폭 따라 1.35–1.7rem): 지표 칸의 큰 숫자.
+- **Title** (650, 1.1rem): 소제목(h3).
+- **Panel Title** (700, 1.1rem): 패널 머리('오늘 할 일', '이번 주').
+- **Lead Metric** (700, 화면 폭 따라 1.75–2.2rem): 한 줄에 지표가 셋 이상일 때 첫 지표. 칸도 조금 넓다.
+- **Metric** (700, 화면 폭 따라 1.45–1.75rem): 나머지 지표 숫자. 단위(만원·명·%)는 보조 회색으로 낮춘다.
 - **Week Date** (700, 1.15rem): 이번 주 칸의 날짜 숫자.
 - **Body** (400, 1rem = 15px): 본문, 표 셀. 할 일 제목은 같은 크기에 650.
 - **Label** (600, 0.87rem): 지표 라벨, 탭, 버튼, 로그인 입력 라벨.
@@ -272,6 +273,12 @@ components:
 **The Grey Ground Rule.** 구역은 회색 바탕 위 흰 면으로 나눈다. 흰 면에 테두리나 그림자를 두르지 않는다. 흰 면 안에서 다시 나눌 때는 회색 채움(ground)이나 1px 선(line)을 쓴다.
 
 **The No Ornament Rule.** 그림자로 띄우기, 그라데이션, 반짝이·글로우, 로봇 얼굴 아이콘을 쓰지 않는다. 에이전트는 말풍선(forum) 아이콘으로 나타낸다.
+
+## Motion
+
+- **숫자:** 지표 숫자는 처음 나타날 때 0에서, 기간·월을 바꾸면 이전 값에서 새 값으로 0.65초 동안 움직인다(style.py MOTION_JS). 마지막에는 파이썬이 만든 글자 그대로 멈춘다. 날짜·시각·이름은 움직이지 않는다.
+- **차트:** 새로 그려질 때 한 번 왼쪽부터 0.7초 펼쳐진다.
+- 운영체제의 '움직임 줄이기'가 켜져 있으면 둘 다 움직이지 않는다. 그 밖의 등장 효과는 넣지 않는다.
 
 ## Shapes
 
@@ -305,7 +312,7 @@ components:
 - **사이드바 검색·로그인 입력:** 테두리 없는 회색 채움 칸. 로그인 입력은 최소 높이 3rem, 포커스 시 2px 파랑 고리.
 
 ### Navigation
-- **사이드바:** 흰 면, 데스크톱 276px. 메뉴는 왼쪽 정렬 글자 버튼(보조 진회색, 500). hover와 선택은 회색 면(ground), 선택된 메뉴는 제목 먹색 굵게(700). 아이콘만 든 좁은 레일 버튼은 선택 시 연한 파랑 면 + 진한 파랑 아이콘. 메뉴 묶음은 테두리 없는 펼침.
+- **사이드바:** 흰 면, 데스크톱 276px. 메뉴는 왼쪽 정렬 글자 버튼(보조 진회색, 500). hover는 회색 면(ground), 선택된 메뉴는 연한 파랑 면 + 진한 파랑 굵게(700). 업무 구역 제목(매장 소통·매출·손익·발주·재고·인력·설정)은 진한 파랑 0.92rem 750, 위에 1px 선을 두고 메뉴보다 왼쪽에서 시작한다. 아이콘만 든 좁은 레일 버튼은 선택 시 연한 파랑 면 + 진한 파랑 아이콘. 메뉴 묶음은 테두리 없는 펼침.
 - **탭:** 밑줄 하나. 글자 600, 안쪽 0.5rem 0.9rem, 기본 보조 회색, 선택 시 제목 먹색 + 2px 먹색 밑줄. 탭 목록 아래 1px 선.
 
 ### 오늘 할 일 목록 (Signature)

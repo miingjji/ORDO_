@@ -18,8 +18,7 @@ from views import register
 from state import get_today
 from views.common import lead, axis_chart, kpis, no_data, num_cols, won_short, y_axis
 
-NOTE = ("수원점 실제 스케줄 엑셀(FOH·BK·FK, {a}~{b})을 읽은 값입니다. 평일 '+'는 휴게 2시간으로 계산했고, 대휴·연차·반차는 근무시간에 넣지 않았어요. "
-        "원본은 `data/cleaned/스케줄/`에 있어요.")
+NOTE = ("수원점 실제 스케줄 엑셀(FOH·BK·FK, {a}~{b})을 읽은 값입니다. 평일 '+'는 휴게 2시간으로 계산했고, 대휴·연차·반차는 근무시간에 넣지 않았어요.")
 NO_FILES = "스케줄 정제 데이터(data/cleaned/스케줄)가 없어요. `python -m labor` 로 만들 수 있어요."
 
 

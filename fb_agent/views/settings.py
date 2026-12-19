@@ -33,7 +33,8 @@ def store(leaf: Leaf):
     st.caption("정기 휴무와 임시 휴무는 달력과 발주 계산(입고일 영업 여부)에 모두 반영돼요.")
     with st.container(border=True):
         ss.cfg_closed_wd = st.multiselect(
-            "정기 휴무 요일", range(7), default=ss.cfg_closed_wd, format_func=lambda d: WEEKDAY_KR[d] + "요일")
+            "정기 휴무 요일", range(7), default=ss.cfg_closed_wd, format_func=lambda d: WEEKDAY_KR[d] + "요일",
+            placeholder="정기 휴무 없음")
 
         st.markdown("**임시 휴무일** (공휴일·임시 휴무)")
         with st.container(horizontal=True, vertical_alignment="bottom"):
@@ -41,11 +42,15 @@ def store(leaf: Leaf):
             st.button("추가", icon=":material/add:", on_click=_add_closed)
         ss.cfg_closed_dates = st.multiselect(
             "등록된 임시 휴무일 (선택 해제하면 삭제)", options=sorted(ss.cfg_closed_dates),
-            default=sorted(ss.cfg_closed_dates), format_func=_fmt)
+            default=sorted(ss.cfg_closed_dates), format_func=_fmt, placeholder="등록된 임시 휴무일 없음")
 
         picked = st.date_input("기준일 (시뮬레이션용)", value=ss.cfg_today or default_today(),
                                help="기본값은 오늘입니다. 다른 날짜로 바꾸면 발주·일정 계산의 기준일이 바뀝니다.")
         ss.cfg_today = None if picked == default_today() else picked
+
+
+def _qty(name: str, v) -> str:
+    return "데이터 없음" if pd.isna(v) else ITEMS[name].fmt(v)
 
 
 @register("set.items")
@@ -73,8 +78,8 @@ def items(leaf: Leaf):
         view = view[hay.str.contains(q, case=False, regex=False)]
 
     shown = view.assign(
-        안전재고량=[ITEMS[n].fmt(v) for n, v in zip(view["품목명"], view["안전재고량"])],
-        현재재고량=[ITEMS[n].fmt(v) for n, v in zip(view["품목명"], view["현재재고량"])],
+        안전재고량=[_qty(n, v) for n, v in zip(view["품목명"], view["안전재고량"])],
+        현재재고량=[_qty(n, v) for n, v in zip(view["품목명"], view["현재재고량"])],
     ).drop(columns=["기본단위"])
     st.dataframe(shown, hide_index=True, width="stretch", alt="품목 마스터",
                  column_config={"리드타임(일)": st.column_config.NumberColumn(format="D+%d")})
@@ -90,7 +95,7 @@ def items(leaf: Leaf):
 def suppliers(leaf: Leaf):
     st.dataframe(pd.DataFrame([{"거래처": s.name, "발주 요일": s.order_days_label, "리드타임": s.lead_time_label}
                                for s in SUPPLIERS.values()]), hide_index=True, width="stretch", alt="거래처별 발주 요일과 리드타임")
-    st.caption("거래처 정보는 현재 코드(data.py)에서 관리합니다. 파일/DB로 옮기는 작업은 다음 단계예요.")
+    st.caption("발주 요일과 리드타임은 발주 추천·입고 예정일 계산에 그대로 쓰여요.")
 
 
 @register("set.agent")

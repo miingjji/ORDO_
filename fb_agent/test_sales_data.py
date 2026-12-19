@@ -54,7 +54,7 @@ class RealSales(unittest.TestCase):
 
     def test_daily_matches_pos_and_receipts_within_a_tiny_gap(self):
         agg = pd.read_csv(sa.OUT / "일자별.csv")
-        pos = sd.daily(date(2024, 1, 1), date(2026, 9, 30))
+        pos = sd.daily(date(2024, 1, 1), sd.last_date())
         gap = abs(pos["sales"].sum() - agg["순매출"].sum()) / pos["sales"].sum()
         self.assertLess(gap, 0.001)                                           # 영수증 집계와 POS 일자별은 0.1% 안쪽으로 같다
 

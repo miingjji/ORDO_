@@ -1,7 +1,7 @@
 """실제 매출 조회 (Streamlit 비의존). 값은 모두 실제 POS 데이터이고, 데이터가 없는 날짜·항목은 빈 표로 돌려준다 (가상 값을 만들지 않는다).
 
 원본
-  · 일자별 매출(총매출·실매출·순매출·영수증수): POS `매출분석_일자별` 정제본 data/cleaned/<연도>/매출일자별_정제.csv (2024-01 ~ 2026-09)
+  · 일자별 매출(총매출·실매출·순매출·영수증수): POS `매출분석_일자별` 정제본 data/cleaned/<연도>/매출일자별_정제.csv (2024-01 ~ 2026-11)
   · 객수·시간대·메뉴·결제·취소: 수불부 `매출입력` 영수증 행을 `python -m prep.sales_aggregates` 로 집계한 data/cleaned/매출/*.csv
   · 영수증 단위 조회: 해당 월 수불부 원본(data/source/수불부/<연도>/<월>.md)을 처음 볼 때 읽어서 캐시한다
   · 월별 결제수단 금액: 정산레포트 data/cleaned/<연도>/정산_월별_정제.csv
@@ -121,7 +121,8 @@ def hourly(d: date) -> pd.DataFrame:
     """그날 시간대별 순매출·객수 (영수증 시각의 시 기준, 매출이 있는 시간대만)."""
     h = _agg("시간대별")
     for f in sorted(AGG.glob("시간대별_*.csv")):          # 영수증이 아직 없는 달의 POS 시간대별 매출
-        h = pd.concat([h, pd.read_csv(f, encoding="utf-8-sig")], ignore_index=True)
+        e = pd.read_csv(f, encoding="utf-8-sig")
+        h = pd.concat([h, e[e["날짜"] > h["날짜"].max()]], ignore_index=True)       # 영수증 집계가 있는 날은 겹쳐 더하지 않는다
     h = h[h["날짜"] == f"{d:%Y-%m-%d}"]
     return pd.DataFrame({"hour": h["시"].astype(int).values, "sales": h["순매출"].astype(int).values, "customers": h["객수"].astype(int).values})
 
@@ -256,3 +257,25 @@ def receipt_lines(d: date, receipt_no: str) -> pd.DataFrame:
     s = _day_rows(d)
     s = s[s["영수증"] == receipt_no]
     return s[["메뉴명", "단가", "수량", "순매출"]].rename(columns={"메뉴명": "메뉴", "순매출": "금액"}).reset_index(drop=True)
+
+
+FORECAST_ERR = 15        # 일 매출 예측의 평균 오차(%) — experiments/README.md 의 검증 14.6~14.9%
+
+
+@lru_cache(maxsize=8)
+def forecast_daily(end: date) -> pd.DataFrame:
+    """실제 자료가 끝난 다음 날부터 end 까지 영업일의 예상 순매출 (date, sales). 휴점일은 뺀다.
+    실제 자료가 들어오면 last_date() 가 늘어나 그만큼 예측이 실제로 바뀐다."""
+    import sales_forecast as sf
+    import store_calendar as sc
+    last = last_date()
+    hist = sf.load_history()
+    rows = []
+    d = last + pd.Timedelta(days=1).to_pytimedelta()
+    while d <= end:
+        if not sc.is_closed(d):
+            v = sf.forecast(hist, d, horizon=(d - last).days)
+            if v is not None:
+                rows.append({"date": pd.Timestamp(d), "sales": float(v)})
+        d += pd.Timedelta(days=1).to_pytimedelta()
+    return pd.DataFrame(rows, columns=["date", "sales"])

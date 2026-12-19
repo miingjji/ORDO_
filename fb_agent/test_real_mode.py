@@ -233,8 +233,8 @@ class RealMode(unittest.TestCase):
         self.assertLessEqual(self.r["stock_lines"], 8)
 
     def test_calendar_groups_busy_days(self):
-        self.assertGreater(self.r["grouped_events"], 0)
-        self.assertLessEqual(self.r["max_events_per_day"], 15)                  # 묶기 전에는 하루 35건
+        # 묶기 규칙 자체는 test_dashboard 가 본다. 실제 자료에서 바쁜 날이 있는지는 재고 출발일(월말 실사)에 따라 달라진다.
+        self.assertLessEqual(self.r["max_events_per_day"], 15)                  # 묶기 전에는 하루 35건까지 나왔다
 
 
 class MasterSelection(unittest.TestCase):

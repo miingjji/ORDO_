@@ -98,7 +98,17 @@ def sales_signal(ws: date, history: pd.Series | None = None) -> tuple[float, flo
     """(이번 주, 다음 주) 매출 예측이 직전 4주 평균 주 매출보다 몇 % 많은가. ws 전날까지의 자료만 쓴다."""
     import sales_forecast as SF
     h = SF.load_history() if history is None else history
-    past = [h[(h.index >= ws - timedelta(weeks=j)) & (h.index < ws - timedelta(weeks=j - 1))].sum() for j in range(1, 5)]
+    h = h[h.index < ws]
+    last = h.index.max()
+    past = []
+    for j in range(1, 5):
+        a, b = ws - timedelta(weeks=j), ws - timedelta(weeks=j - 1)
+        tot = float(h[(h.index >= a) & (h.index < b)].sum())
+        for k in range((b - a).days):                     # 실제 매출 자료가 끝난 뒤의 날은 예측으로 채운다 (0 으로 두면 기준이 낮아져 신호가 부풀려진다)
+            d = a + timedelta(days=k)
+            if d > last and not SF.sc.is_closed(d):
+                tot += SF.forecast(h, d, horizon=(d - last).days) or 0.0
+        past.append(tot)
     base = float(np.mean(past))
     if base <= 0:
         return 0.0, 0.0
@@ -140,3 +150,24 @@ def plan(ws: date, cfg: dict | None = None, wk: pd.DataFrame | None = None, sign
         rows.append(dict(코드=code, 품목=it["품목"], 군=it["군"], 단위=it["단위"], 모델=it["모델"], 이유=it["이유"],
                          모델예측=raw, 매출보정=adj, 최근8주평균=m8, 예상발주=final, 범위적용=bool(m8 > 0 and not lo <= raw * adj <= hi)))
     return pd.DataFrame(rows)
+
+
+@lru_cache(maxsize=4)
+def plan_ahead(target_ws: date, weeks: int = 2) -> dict:
+    """target_ws(월요일)부터 weeks 주의 품목별 예상 발주. 실제 발주 자료가 끝난 뒤의 주는 앞 주 예측을 실제 자리에 넣어 한 주씩 굴린다
+    (자료가 들어오면 그만큼 실제로 바뀐다). {월요일: plan 표}."""
+    cfg = load_plan()
+    if cfg is None:
+        return {}
+    wk = weekly(daily_series()[0]).copy()
+    ws = (wk.index.max() + pd.Timedelta(weeks=1)).date()
+    out = {}
+    last = target_ws + timedelta(weeks=weeks - 1)
+    while ws <= last:
+        p = plan(ws, cfg, wk)
+        if ws >= target_ws:
+            out[ws] = p
+        if len(p):
+            wk.loc[pd.Timestamp(ws)] = p.set_index("코드")["예상발주"].reindex(wk.columns).fillna(0.0)
+        ws += timedelta(weeks=1)
+    return out

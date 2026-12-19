@@ -85,7 +85,7 @@ def render_login():
 
 
 def _login_box():
-    st.html('<div class="login-head"><span>ORDO 시작하기</span><h1>로그인</h1></div>')
+    st.html('<div class="login-head"><h1>로그인</h1></div>')
     if _auth_configured():
         st.button("로그인", icon=":material/login:", type="primary", width="stretch", on_click=st.login)
         return

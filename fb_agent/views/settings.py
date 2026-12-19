@@ -11,6 +11,7 @@ from master import item_rows, to_json
 from menu import Leaf
 from models import WEEKDAY_KR
 from state import get_store
+from views.common import lead, kpis
 from views import register
 
 ss = st.session_state
@@ -49,10 +50,14 @@ def store(leaf: Leaf):
 
 @register("set.items")
 def items(leaf: Leaf):
-    st.caption(f"품목 마스터입니다 ({DATASET_LABEL}). 원본은 `data/real/items.csv`(거래처는 `data/real/suppliers.csv`)이며, `python -m prep.app_master`로 다시 만들 수 있어요.")
-    st.info("실제 근거가 없는 값(일 소비량·리드타임·발주 요일·재고)은 비워 두고 '데이터 없음'으로 표시해요. 출처는 `items.csv`의 출처 열(일소비량_출처, 재고_출처, 리드타임_출처)에 있어요.",
-            icon=":material/database:")
+    lead(f"품목 마스터 · {DATASET_LABEL} · 근거 없는 값은 '데이터 없음'",
+         "실제 근거가 없는 값(일 소비량·리드타임·발주 요일·재고)은 비워 두고 '데이터 없음'으로 표시해요. 출처는 `items.csv`의 출처 열"
+         "(일소비량_출처, 재고_출처, 리드타임_출처)에 있어요.\n\n원본은 `data/real/items.csv`(거래처는 `data/real/suppliers.csv`)이며, "
+         "`python -m prep.app_master`로 다시 만들 수 있어요.", ":material/database:", key="items")
     rows = pd.DataFrame(item_rows(ITEMS.values()))
+    known = sum(it.usage_known for it in ITEMS.values())
+    kpis([("품목", f"{len(rows)}개", f"대분류 {rows['대분류'].nunique()}개"), ("거래처", f"{len(SUPPLIERS)}곳", None),
+          ("일 소비량 근거 있음", f"{known}개", f"{known / len(rows) * 100:.0f}%" if len(rows) else None)], key="mst")
     c1, c2, c3 = st.columns(3)
     major = c1.pills("대분류", ["전체", *dict.fromkeys(rows["대분류"])], default="전체", key="mst_major") or "전체"
     mids = ["전체", *dict.fromkeys(rows[rows["대분류"] == major]["중분류"] if major != "전체" else rows["중분류"])]

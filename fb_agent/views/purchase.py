@@ -26,7 +26,8 @@ from style import DANGER, WARN
 from state import get_calendar, get_store, get_today, inv_state, on_order_g, position_g, stock_note, stock_note_short
 from unit_info import display_unit, qty_for, qty_of, stock_of, unit_name, units_of
 from views import register
-from views.common import axis_chart, kpis
+from views.common import lead, axis_chart, kpis
+from html import escape
 
 ss = st.session_state
 
@@ -396,7 +397,10 @@ def po_request(leaf: Leaf):
     c_cap, c_open = st.columns([5, 2], gap="medium", vertical_alignment="center")    # 아래 본문·청구 패널과 같은 열 비율 → 버튼 폭이 패널과 같다
     with c_open:
         req_list_button("open_req_list")
-    c_cap.caption("거래처를 고르고 품목 카드에서 수량을 정해 '담기' → 오른쪽 청구 목록에서 품목마다 발주일·입고일을 정하고 한 번에 등록합니다. 등록하면 청구 목록 창이 바로 열려 업체별로 확인한 뒤 발주서로 전환해요.")
+    with c_cap:
+        lead("거래처 고르기 → 수량 담기 → 한 번에 등록",
+             "품목 카드에서 수량을 정해 '담기' → 오른쪽 청구 목록에서 품목마다 발주일·입고일을 정하고 한 번에 등록합니다. "
+             "등록하면 청구 목록 창이 바로 열려 업체별로 확인한 뒤 발주서로 전환해요.", ":material/shopping_cart:", key="poreq")
     today, cal = get_today(), get_calendar()
     stock, pos = inv_state()["stock_g"], position_g()
     info = {it.name: (stock.get(it.name, 0.0), recommend(it, pos.get(it.name, 0.0), today, cal)) for it in ITEMS.values()}
@@ -507,6 +511,14 @@ def po_request_detail(leaf: Leaf):
 @register("po.leadtime")
 def po_leadtime(leaf: Leaf):
     today, cal = get_today(), get_calendar()
+    first = {}
+    for it in ITEMS.values():
+        first.setdefault(it.supplier.name, it)
+    nxt = {n: (order_days(it, today, cal) or [None])[0] for n, it in first.items()}
+    now = [n for n, d in nxt.items() if d == today]
+    longest = max(first.values(), key=lambda it: it.lead_time_days, default=None)
+    kpis([("거래처", f"{len(SUPPLIERS)}곳", f"품목 {len(ITEMS)}개"), ("오늘 발주 가능", f"{len(now)}곳", " · ".join(now[:3]) or "없음"),
+          ("가장 긴 리드타임", longest.lead_time_label if longest else "-", longest.supplier.name if longest else None)], key="lt")
     st.subheader("거래처")
     st.dataframe(pd.DataFrame([{"거래처": s.name, "발주 요일": s.order_days_label, "리드타임": s.lead_time_label}
                                for s in SUPPLIERS.values()]), hide_index=True, width="stretch", alt="거래처 리드타임")
@@ -544,6 +556,9 @@ def rec_row(item, g, r):
         c_stock.markdown(f"재고 **{stock_of(item, g)}**" + (f"  \n:gray[오는 중 {stock_of(item, coming)}]" if coming else ""))
         c_when.markdown(f"{fmt_date(r.order_date)} 발주 → {fmt_date(r.arrival_date)} 입고" + (f"  \n:gray[잔여 {r.days_left:.1f}일 · 소진 {fmt_date(r.stockout_date)}]" if r.days_left is not None else ""))
         c_qty.markdown(f"추천 **{qty_of(item, r.order_packs)}**")
+        wn = weekly_need().get(item.code)
+        if wn:
+            c_qty.caption(f"이번 주 필요 약 {wn[0]:.1f}{wn[2]}" + (f" · 매출 반영 {(wn[3] - 1) * 100:+.0f}%" if abs(wn[3] - 1) >= 0.05 else ""))
         c_btn.button("구매청구 만들기", key=f"mkreq_{item.name}", icon=":material/add_shopping_cart:", width="stretch",
                      on_click=request_and_open, args=(item.name, r.order_packs, r.arrival_date, "자동 발주 추천"))
 
@@ -793,8 +808,10 @@ def po_engine(leaf: Leaf):
     plan = stock_sim.sim_order_plan(day)
     if plan is not None and len(plan):
         with st.expander(f"앞으로 2주 발주 예정 ({len(plan)}건) — 시뮬레이션 예측", icon=":material/event_upcoming:"):
-            st.caption("재고·입고 시뮬레이션이 예측한 입고에서 거꾸로 계산한 발주일입니다(업체 발주 요일·리드타임·휴점 반영). 과거 검증에서 예측한 발주의 81%가 "
-                       "실제 발주일과 ±1일 안에 맞았고(같은 날 66%), 실제 발주의 72%를 잡았습니다. 날짜는 하루쯤 어긋날 수 있어요. 구매청구 이력이 있는 품목만 나옵니다.")
+            lead("예상 발주일 · 실제와 ±1일 안에 81% 맞음",
+                 "재고·입고 시뮬레이션이 예측한 입고에서 거꾸로 계산한 발주일입니다(업체 발주 요일·리드타임·휴점 반영). 과거 검증에서 예측한 발주의 81%가 "
+                 "실제 발주일과 ±1일 안에 맞았고(같은 날 66%), 실제 발주의 72%를 잡았습니다. 날짜는 하루쯤 어긋날 수 있어요. 구매청구 이력이 있는 품목만 나옵니다.",
+                 ":material/event:", key="poplan")
             by_day = plan.groupby("발주일").agg(건수=("품목코드", "size"), 거래처=("거래처", lambda s: ", ".join(sorted(set(s))))).reset_index()
             by_day["발주일"] = [fmt_date(d) for d in by_day["발주일"]]
             st.dataframe(by_day, hide_index=True, width="stretch", alt="날짜별 발주 예정 건수")
@@ -1222,7 +1239,9 @@ def io_transfer(leaf: Leaf):
     if not ss.transfers:
         st.caption("완료된 이체가 없어요. '이체요청'에서 요청하고 승인하면 여기에 표시돼요.")
         return
-    st.dataframe(pk_df(pd.DataFrame(ss.transfers)), hide_index=True, width="stretch", alt="이체 상세내역")
+    t = pd.DataFrame(ss.transfers)
+    kpis([("완료된 이체", f"{len(t)}건", None), ("품목 수", f"{t['품목'].nunique()}개", None)] if "품목" in t else [("완료된 이체", f"{len(t)}건", None)], key="tr")
+    st.dataframe(pk_df(t), hide_index=True, width="stretch", alt="이체 상세내역")
 
 
 # ---------------- 수불관리 ----------------
@@ -1248,6 +1267,15 @@ def stock_flow(leaf: Leaf):
                      "소비": round(out * f, 1), "손망실": round(loss * f, 1), "반품": round(ret * f, 1), "기말": round(end * f, 1)})
     if len(rows) != len(results):
         st.caption(f"{len(results)}개 품목 중 {len(rows)}개를 보고 있어요.")
+    if rows:
+        f = pd.DataFrame(rows)
+        kpis([("보고 있는 품목", f"{len(f)}개", "최근 7일"), ("입고된 품목", f"{int((f['입고'] > 0).sum())}개", None),
+              ("손망실·반품 있는 품목", f"{int(((f['손망실'] > 0) | (f['반품'] > 0)).sum())}개", None),
+              ("이번 주 바닥난 품목", f"{int(((f['기초'] > 0) & (f['기말'] <= 0)).sum())}개", "기초는 있었는데 기말 0")], key="sf")
+        gone = f[(f["기초"] > 0) & (f["기말"] <= 0)].nlargest(3, "소비")
+        if len(gone):
+            st.html('<div class="chart-insight"><b>이번 주 다 쓴 품목</b> ' + "<span>·</span>".join(
+                f"{escape(r['품목'])} {r['소비']:g}{escape(r['단위'])}" for _, r in gone.iterrows()) + "</div>")
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch", alt="최근 7일 수불현황")
 
 
@@ -1467,6 +1495,7 @@ def stock_history(leaf: Leaf):
     if not hist:
         st.caption("저장된 이력이 없어요. '매장별 재고입력'에서 '이력에 저장'을 눌러 남길 수 있어요.")
         return
+    kpis([("저장한 실사", f"{len(hist)}번", None), ("마지막 저장", hist[-1]["저장시각"], f"{len(hist[-1]['표'])}개 품목")], key="sh")
     for h in reversed(hist):
         with st.expander(f"{h['저장시각']} · {h['매장']}"):
             st.dataframe(h["표"], hide_index=True, width="stretch", alt=f"{h['저장시각']} 재고 입력 이력")
@@ -1478,6 +1507,13 @@ def stock_forecast(leaf: Leaf):
     results, hidden = only_active(current_results(), show_all)
     if hidden:
         st.caption(f":material/visibility_off: 활동 있는 품목 {len(results)}개만 보고 있어요 (숨긴 품목 {hidden}개).")
+    counts = pd.Series([STATUS[r.status][0] for _it, _g, r in results]).value_counts()
+    soon = sorted([(r.days_left, it.name) for it, _g, r in results if r.days_left is not None], key=lambda x: x[0])
+    kpis([("긴급", f"{counts.get('긴급', 0)}개", None), ("지금·곧 발주", f"{counts.get('지금 발주', 0) + counts.get('곧 발주', 0)}개", None),
+          ("3일 안에 떨어짐", f"{sum(d <= 3 for d, _n in soon)}개", None), ("양호", f"{counts.get('양호', 0)}개", f"전체 {len(results)}개")], key="fc")
+    if soon:
+        st.html('<div class="chart-insight"><b>가장 먼저 떨어지는 품목</b> ' + "<span>·</span>".join(
+            f"{escape(n)} {d:.1f}일" for d, n in soon[:3]) + "</div>")
     rows = [{"품목코드": it.code, "품목": it.name, "분류": it.mid, "재고": stock_of(it, g), "일 소비": stock_of(it, it.daily_usage_g) if it.usage_known else None,
              "안전재고": stock_of(it, safety_stock(it)) if it.usage_known else None,
              "소진율(%/일)": round(it.daily_usage_g / g * 100, 1) if g and it.usage_known else None,
@@ -1498,3 +1534,69 @@ def stock_forecast(leaf: Leaf):
         st.caption("표시할 품목을 선택하세요.")
     else:
         axis_chart("line", chart, x_label="일 후", y_label="재고(품목별 발주단위)", alt_text="품목별 14일 재고 예측")
+
+
+# ---------------- 주간 필요량 (매출 예측 반영) ----------------
+def _monday(d: date) -> date:
+    return d - timedelta(days=d.weekday())
+
+
+@st.cache_data(show_spinner="이번 주·다음 주 필요량을 계산하고 있어요…")
+def _weekly_plan(ws: date) -> dict:
+    import weekly_plan as WP
+    return WP.plan_ahead(ws, 2)
+
+
+def weekly_need() -> dict:
+    """{품목코드: (이번 주 예상, 다음 주 예상, 단위, 매출 보정)} — 발주 추천 카드에 한 줄로 붙인다."""
+    try:
+        p = _weekly_plan(_monday(get_today()))
+    except Exception:          # 모델 파일·자료가 없으면 줄을 붙이지 않는다
+        return {}
+    if len(p) < 2:
+        return {}
+    (w0, a), (_w1, b) = sorted(p.items())[:2]
+    if a.empty:
+        return {}
+    nb = b.set_index("코드")["예상발주"] if len(b) else pd.Series(dtype=float)
+    return {r["코드"]: (r["예상발주"], float(nb.get(r["코드"], float("nan"))), r["단위"], r["매출보정"]) for _, r in a.iterrows()}
+
+
+@register("po.weekly")
+def po_weekly(leaf: Leaf):
+    import sales_data as sd
+    import weekly_plan as WP
+    ws = _monday(get_today())
+    plans = _weekly_plan(ws)
+    if not plans or all(p.empty for p in plans.values()):
+        st.info("주간 필요량 모델 파일(data/model/주간계획.json)이 없어 계산할 수 없어요.", icon=":material/database_off:")
+        return
+    (w0, a), (w1, b) = sorted(plans.items())[:2]
+    f0, f1 = WP.sales_signal(w0)
+    lead("매출 예측을 반영한 주간 발주 필요량 · 검증 오차 24.6%",
+         f"품목마다 진단으로 고른 시계열 모델에 **매출 예측**을 반영했어요. 실제 발주 자료는 {WP.daily_series()[0].index.max():%m/%d}까지라 "
+         "그 뒤 주는 앞 주 예측을 이어 계산하고, 자료가 들어오면 다시 계산해요. 비교: 같은 요일 최근 3주 방식 오차 28.8%.",
+         ":material/query_stats:", key="weekly")
+    lift = float(a["매출보정"].median() - 1) * 100
+    kpis([(f"이번 주 매출 예측 ({w0:%m/%d}~)", f"{f0 * 100:+.0f}%", "직전 4주 평균 대비"),
+          (f"다음 주 매출 예측 ({w1:%m/%d}~)", f"{f1 * 100:+.0f}%", "직전 4주 평균 대비"),
+          ("매출 반영으로 늘린 폭", f"{lift:+.0f}%", "품목 중앙값"),
+          ("늘어난 품목", f"{int((a['예상발주'] > a['최근8주평균'] * 1.1).sum())}개", f"전체 {len(a)}개 · 평소보다 10% 이상")], key="wk")
+    up = a.assign(r=a["예상발주"] / a["최근8주평균"].where(a["최근8주평균"] > 0)).dropna(subset=["r"]).nlargest(3, "r")
+    if len(up):
+        st.html('<div class="chart-insight"><b>평소보다 많이 필요한 품목</b> ' + "<span>·</span>".join(
+            f"{escape(r['품목'])} {r['r']:.1f}배" for _, r in up.iterrows()) + "</div>")
+    nb = b.set_index("코드")["예상발주"] if len(b) else pd.Series(dtype=float)
+    t = pd.DataFrame({"품목": a["품목"], "품목군": a["군"], "단위": a["단위"],
+                      f"이번 주 {w0:%m/%d}~": a["예상발주"].round(1), f"다음 주 {w1:%m/%d}~": a["코드"].map(nb).round(1),
+                      "최근 8주 평균": a["최근8주평균"].round(1), "매출 반영": ((a["매출보정"] - 1) * 100).round(0),
+                      "모델": a["모델"], "범위 막기": a["범위적용"].map({True: "적용", False: ""})})
+    st.dataframe(t.sort_values(f"이번 주 {w0:%m/%d}~", ascending=False), hide_index=True, width="stretch", alt="품목별 주간 필요량 예측",
+                 column_config={"매출 반영": st.column_config.NumberColumn(format="%+d%%", help="매출 예측 때문에 늘리거나 줄인 비율 (−39%~+65% 안)"),
+                                "범위 막기": st.column_config.TextColumn(help="최근 8주 평균의 0.5~2배를 넘어 잘라 낸 품목")})
+    with st.expander("매출 예측이 발주에 쓰이는 곳"):
+        st.markdown("- **발주 시점**: 다음 입고까지 예측 매출이 평소보다 많으면 발주를 앞당겨요.\n"
+                    "- **결품 판단**: 입고 전까지 쓸 양 = 평소 사용 비율 × 예측 매출.\n"
+                    "- **주간 필요량(이 화면)**: 품목군마다 매출 변화에 발주가 얼마나 움직이는지 학습해 곱해요. "
+                    "농산물·공산품·수산물은 **다음 주** 매출에(미리 발주), CK는 **그 주** 매출에 반응해요.\n"
+                    "- **발주 1건 수량**은 같은 요일 최근 5번 중앙값을 써요. 수량에 매출을 그대로 곱하면 검증에서 오히려 나빠졌어요.")

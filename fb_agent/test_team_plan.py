@@ -89,6 +89,34 @@ class DraftTest(unittest.TestCase):
         done = tp.build(self.ym, availability={"신입": days}, new_hires=(("신입", "PT"),), trainees=frozenset())
         self.assertFalse((done.rows[done.rows["이름"] == "신입"]["종류"] == tp.TRAINING).any())
 
+    def test_복귀자는_본인의_마지막_근무_패턴으로_넣는다(self):
+        a = sa._actual_rows()
+        last = a[a["종류"].isin(tp.WORK)].groupby("이름")["월"].max()
+        name = last[last < a["월"].max()].index[0]          # 예전에 일했고 지난달엔 없던 사람
+        own, per_week = tp._own_pattern(a, name)
+        back = tp.build(self.ym, new_hires=((name, "PT"),))
+        me = back.rows[back.rows["이름"] == name]
+        if own:
+            self.assertTrue(me["종류"].isin(tp.WORK).any())
+            self.assertTrue(set(me[me["종류"].isin(tp.WORK)]["원문"]) <= {c for c, _h, _n in own.values()} | set(a["원문"]))
+        h = lambda dr: dr.rows[dr.rows["종류"].isin(tp.WORK)].groupby("date")["근무시간"].sum()
+        self.assertTrue((h(back) >= 0).all())
+        # Guide 를 마치지 않았으면 같은 날들에 교육 동반 근무로만 들어간다
+        tr = tp.build(self.ym, new_hires=((name, "PT"),), trainees=frozenset({name}))
+        mt = tr.rows[tr.rows["이름"] == name]
+        self.assertFalse(mt["종류"].isin(tp.WORK).any())
+        if own:
+            self.assertTrue((mt["종류"] == tp.TRAINING).any())
+
+    def test_교육_동반_근무_휴무_신청은_인원_영향_없이_승인(self):
+        d = next(x for x in tp._days(self.ym) if not sc.is_closed(x))
+        tr = tp.build(self.ym, availability={"신입": {d: tp.EXTRA}}, new_hires=(("신입", "PT"),), trainees=frozenset({"신입"}))
+        import unittest.mock as um
+        with um.patch.object(sa, "_foh_rows", return_value=sa._actual_rows().pipe(lambda a: __import__("pandas").concat([a, tr.rows.assign(초안=True)]))):
+            dec = sa.evaluate_request("신입", d, "휴무")
+        self.assertEqual(dec.action, "승인")
+        self.assertIn("교육", dec.reason)
+
     def test_신청_판단은_배치안_기준(self):
         r = self.base.rows
         on = r[r["종류"].isin(tp.WORK)].iloc[0]

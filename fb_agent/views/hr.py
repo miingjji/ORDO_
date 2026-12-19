@@ -16,20 +16,11 @@ import store_db
 from menu import Leaf
 from views import register
 from state import get_today
-from views.common import axis_chart, kpis, no_data, num_cols, won_short
+from views.common import lead, axis_chart, kpis, no_data, num_cols, won_short, y_axis
 
-NEEDS = {
-    "hr.punch": "출퇴근 기록에는 출퇴근 단말(근태 시스템)의 기록 데이터가 필요해요.",
-}
 NOTE = ("수원점 실제 스케줄 엑셀(FOH·BK·FK, {a}~{b})을 읽은 값입니다. 평일 '+'는 휴게 2시간으로 계산했고, 대휴·연차·반차는 근무시간에 넣지 않았어요. "
         "원본은 `data/cleaned/스케줄/`에 있어요.")
 NO_FILES = "스케줄 정제 데이터(data/cleaned/스케줄)가 없어요. `python -m labor` 로 만들 수 있어요."
-
-
-@register(*NEEDS)
-def hr_no_data(leaf: Leaf):
-    no_data("근태·교대·시간대별 인력 데이터가 아직 연결되지 않았어요.")
-    st.caption(NEEDS[leaf.view] + " 데이터가 준비되면 이 화면에 실제 값으로 보여 드려요. 임의로 만든 값은 쓰지 않아요.")
 
 
 def _month_picker(key: str, upto: str | None = None) -> str:
@@ -82,7 +73,7 @@ def roster_html(days, rows, today) -> str:
                 if mark:
                     tip += f" · {mark[1]}"
                 cells.append(f'<td class="{" ".join(cls)}" title="{escape(r["이름"])} {d:%m/%d} · {escape(tip)}">{txt}</td>')
-            body.append(f'<tr><td class="nm"><b>{escape(r["이름"])}</b><span>{escape(str(r["직급"]))} · {escape(r["부서"])}</span></td>'
+            body.append(f'<tr{" class=\"pt\"" if group == "PT" else ""}><td class="nm"><b>{escape(r["이름"])}</b><span>{escape(str(r["직급"]))} · {escape(r["부서"])}</span></td>'
                         + "".join(cells) + f'<td class="tot"><b>{r["근무시간"]:,.0f}h</b><span>{r["근무일수"]}일</span></td></tr>')
     foot = "".join(f'<td class="c{" we" if d.weekday() >= 5 else ""}{" now" if d.date() == today else ""}">{count[d]}</td>' for d in days)
     return (f'<div class="roster"><table><thead><tr><th class="nm">이름</th>{head}<th class="tot">합계</th></tr></thead>'
@@ -95,9 +86,25 @@ def schedule(leaf: Leaf):
         return no_data(NO_FILES)
     ms = labor_data.months()
     st.caption(":material/database: " + NOTE.format(a=ms[0], b=ms[-1]))
+    import team_plan
+    draft_ym = team_plan.draft_month()
+    opts = ms + ([draft_ym] if draft_ym not in ms else [])
+    now_ym = f"{get_today():%Y-%m}"
+    label = lambda m: f"{m} (배치안)" if m == draft_ym and m not in ms else m
     with st.container(key="filterbar", horizontal=True, vertical_alignment="bottom"):    # 월·부서를 한 줄로 (표가 위로 올라오게)
-        ym = st.selectbox("월", ms, index=len(ms) - 1, key="hr_sch_month", width=170)
+        ym = st.selectbox("월", opts, index=opts.index(now_ym) if now_ym in opts else len(opts) - 1, key="hr_sch_month", width=190, format_func=label)
         dept = st.segmented_control("부서", labor_data.DEPTS, default="전체", key="hr_sch_dept") or "전체"
+    if ym == draft_ym and ym not in ms:               # 실제 스케줄이 아직 없는 이번 달: 예측으로 짠 배치안을 같은 표로
+        from views.team import roster_rows
+        d = team_plan.current()
+        st.caption(f":material/auto_awesome: {ym}은 실제 스케줄이 아직 없어 ORDO 배치안(홀·FOH)을 보여 줘요. 날짜별 필요 인원과 바꾼 이유는 '다음 달 배치안' 탭에 있어요.")
+        work = d.rows[d.rows["종류"].isin(team_plan.WORK)]
+        kpis([("근무 인원", f"{d.rows['이름'].nunique()}명", f"{ym} · FOH 배치안"), ("총 근무시간", f"{work['근무시간'].sum():,.1f}시간", "예측 기반")])
+        days, rows = roster_rows(d)
+        st.html('<div class="roster-legend"><span class="k">B20.5</span> 근무 코드 <span class="k ordo-add">C20.5</span> ORDO가 넣은 근무 '
+                '<span class="k leave">교육</span> Guide 수료 전 동반 근무<em>칸에 마우스를 올리면 출퇴근 시각이 보여요.</em></div>')
+        st.html(roster_html(days, rows, get_today()))
+        return
     grid = labor_data.schedule_grid(ym, dept)
     if grid.empty:
         return no_data("이 달·부서에 스케줄이 없어요.")
@@ -130,7 +137,9 @@ def labor_ratio(leaf: Leaf):
         return no_data(NO_FILES)
     ms = labor_data.months()
     st.caption(":material/database: " + NOTE.format(a=ms[0], b=ms[-1]))
-    st.caption("직원 급여는 연봉(고정)이라 비용에 넣지 않고 근무시간만 보여 줘요. 인건비율은 PT·PT리더의 변동 인건비(주휴 포함) ÷ 순매출이에요. 순매출은 POS 기준이라 매출이 있는 달만 비율을 내요.")
+    lead("인건비율 = PT·PT리더 변동 인건비 ÷ 순매출",
+         "직원 급여는 연봉(고정)이라 비용에 넣지 않고 근무시간만 보여 줘요. 변동 인건비에는 주휴가 포함돼요. 순매출은 POS 기준이라 매출이 있는 달만 비율을 내요.",
+         ":material/payments:", key="labor")
     ym = _month_picker("hr_lab_month", upto=f"{sales_data.last_date():%Y-%m}")
     sm = labor_data.month_summary(sales_data.monthly(sales_data.last_date(), 48))
     cur = sm[sm["월"] == ym].iloc[0]
@@ -167,7 +176,7 @@ def _staffing_chart(p, ym: str):
     d = d[d["필요_중앙"].notna() | d["스케줄시간"].notna()]
     x = alt.X("날짜:T", axis=alt.Axis(format="%m-%d", labelAngle=0, title=None))
     band = alt.Chart(d).mark_area(color="#B0B8C1", opacity=0.35).encode(
-        x=x, y=alt.Y("필요_하한:Q", title="홀 근무시간(시간)"), y2="필요_상한:Q",
+        x=x, y=alt.Y("필요_하한:Q", axis=y_axis("시간")), y2="필요_상한:Q",
         tooltip=[alt.Tooltip("날짜:T", format="%Y-%m-%d"), alt.Tooltip("필요_하한:Q", format=",.0f", title="필요 하한"),
                  alt.Tooltip("필요_상한:Q", format=",.0f", title="필요 상한")])
     mid = alt.Chart(d).mark_line(color="#6E86A8", strokeWidth=2, strokeDash=[4, 3]).encode(x=x, y="필요_중앙:Q")
@@ -187,8 +196,9 @@ def staffing(leaf: Leaf):
     if not labor_data.available():
         return no_data(NO_FILES)
     ms = sa.months()
-    st.caption(":material/psychology: 스케줄 에이전트의 판단 기준이에요. 그날의 **2주 전 매출 예측**으로 홀에 필요한 근무시간 범위를 내고, 스케줄상 근무시간이 "
-               "범위보다 적으면 '부족', 많으면 '여유'로 짚어요. 근무시간은 근무 코드의 실근무시간(휴게 제외) 합이고, 휴게 시간대는 현장 재량이라 보지 않아요.")
+    lead("2주 전 매출 예측으로 그날 홀에 필요한 근무시간을 내고, 부족·여유를 짚어요.",
+         "스케줄상 근무시간이 필요 범위보다 적으면 '부족', 많으면 '여유'예요. 근무시간은 근무 코드의 실근무시간(휴게 제외) 합이고, "
+         "휴게 시간대는 현장 재량이라 보지 않아요.", ":material/psychology:", key="staffing")
     with st.container(key="filterbar"):
         ym = st.selectbox("월", ms, index=len(ms) - 1, key="hr_staff_month")
     p = sa.month_plan(ym)
@@ -288,9 +298,10 @@ def requests(leaf: Leaf):
         return no_data(NO_FILES)
     rows = sa._foh_rows()
     first, last = rows["date"].min(), rows["date"].max()
-    st.caption(":material/psychology: 직원이 휴대폰에서 보낸 신청이 여기에 쌓여요. 에이전트는 그날 빠지는 시간과 필요 근무시간 범위를 보고 "
-               f"**승인 권장 / 대체 후 승인 / 보류 권장**을 이유와 함께 추천하고, 확정은 관리자가 해요. 실제 스케줄은 {first:%Y-%m-%d}~{team_plan.data_end():%Y-%m-%d}, "
-               f"{team_plan.draft_month()}은 ORDO 배치안(초안) 기준이에요.")
+    lead("직원이 휴대폰으로 보낸 신청이에요. 에이전트가 추천하고, 확정은 관리자가 해요.",
+         "에이전트는 그날 빠지는 시간과 필요 근무시간 범위를 보고 **승인 권장 / 대체 후 승인 / 보류 권장**을 이유와 함께 추천해요. "
+         f"실제 스케줄은 {first:%Y-%m-%d}~{team_plan.data_end():%Y-%m-%d}, {team_plan.draft_month()}은 ORDO 배치안(초안) 기준이에요.",
+         ":material/how_to_reg:", key="req")
     _queue()
     with st.expander("직원 대신 신청 넣기", icon=":material/edit_calendar:"):
         _manual_form(rows, first, last)

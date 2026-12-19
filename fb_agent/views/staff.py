@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 import guide as G
+import approved_shift
 import guide_art
 import notice_feed
 import notice_text as N
@@ -127,6 +128,7 @@ APP_CSS = """
 .req:first-child { padding-top: 0; }
 .req:last-child { border-bottom: 0; padding-bottom: 0; }
 .req .w { font-weight: 650; color: #191F28; }
+.sh .chg { font-size: 0.8rem; font-weight: 650; color: #1B64DA; margin-top: 0.35rem; }
 .req .m { font-size: 0.76rem; color: #8B95A1; margin-top: 0.1rem; }
 .req .s { font-size: 0.8rem; font-weight: 700; white-space: nowrap; margin-left: 0.5rem; border-radius: 6px; padding: 0.15rem 0.45rem; }
 .req .s.wait { color: #E8590C; background: #FFF4E6; } .req .s.ok { color: #1B64DA; background: #E8F3FF; }
@@ -147,7 +149,8 @@ ICON = lambda name: f'<span class="mi">{name}</span>'
 
 
 def _rows() -> pd.DataFrame:
-    return sa._foh_rows(st.session_state.user.get("dept", "FOH"))
+    """내 화면의 스케줄: 원래 스케줄에 승인된 신청과 대체 근무를 합친 것."""
+    return approved_shift.apply(sa._foh_rows(st.session_state.user.get("dept", "FOH")))
 
 
 def _cell(x) -> tuple[str, str, str]:
@@ -172,7 +175,7 @@ def _my_shift(name: str, day) -> str:
         return "이 날짜에 내 스케줄 기록이 없어요."
     x = me.iloc[0]
     code, _cls, when = _cell(x)
-    what = f"**{code}**" + (f" ({when})" if when else "")
+    what = f"**{code}**" + (f" ({when})" if when else "") + (f" · {x['변경']}" if x["변경"] else "")
     if x.get("초안", False):
         return f"그날 내 근무(확정 전): {what}"
     return f"그날 내 스케줄: {what}"
@@ -293,7 +296,7 @@ def _hero(name: str, me: pd.DataFrame, today):
         what = "지금 근무 중이에요" if cnt.startswith("퇴근") else cnt if cnt.startswith("오늘도") else f"{_clock(hrs[0])} 출근이에요"
         cnt = "" if cnt == what else cnt
         st.html(f'<div class="hero"><div class="hi">{escape(hello)}</div><div class="what">{what}</div>'
-                f'<div class="when">{_clock(hrs[0])} ~ {_clock(hrs[1])}<br>근무 코드 {escape(cell[0])}{tag}{"<br>선배와 함께하는 교육 근무" if cell[1] == "edu" else ""}</div>'
+                f'<div class="when">{_clock(hrs[0])} ~ {_clock(hrs[1])}<br>근무 코드 {escape(cell[0])}{tag}{"<br>" + escape(t.iloc[0]["변경"]) if t.iloc[0]["변경"] else ""}{"<br>선배와 함께하는 교육 근무" if cell[1] == "edu" else ""}</div>'
                 + (f'<div class="cnt">{cnt}</div>' if cnt else "") + f'<img alt="" src="{guide_art.figure("edu" if cell[1] == "edu" else "work")}"></div>')
         return
     nxt = me[(me["date"] > today) & me["종류"].isin(WORKISH)].head(1)
@@ -401,6 +404,9 @@ def _schedule(name: str):
         st.html('<div class="card"><div class="empty">이 주 스케줄에 내 이름이 없어요.</div></div>')
         return
     st.html('<div class="card">' + _week_strip(me, ws, today) + _legend() + "</div>")
+    changed = me[(me["변경"] != "") & ~me["종류"].isin(WORKISH)]
+    if len(changed):
+        st.html('<div class="chk">' + "".join(f'<span>{x["date"]:%m/%d}({DOW[x["date"].weekday()]}) {escape(x["변경"])}</span>' for _, x in changed.iterrows()) + "</div>")
     if len(on):
         st.html('<div class="card">' + "".join(_shift_line(x, today) for _, x in on.iterrows()) + "</div>")
     st.button("이 주에 쉬고 싶은 날이 있어요", icon=":material/edit_calendar:", width="stretch", on_click=_go, args=("신청",), key="sched_req",
@@ -415,8 +421,9 @@ def _shift_line(x, today) -> str:
     bar = f'<div class="tl{" e" if cls == "edu" else ""}"><i style="left:{max(0, (h[0] - 9) / 12 * 100):.0f}%;right:{max(0, (21 - h[1]) / 12 * 100):.0f}%"></i></div>' if h else ""
     side = "교육" if cls == "edu" else f"{float(x['근무시간']):g}시간"
     time = f"{_clock(h[0])} ~ {_clock(h[1])}" if h else code
+    note = f'<div class="chg">{escape(x["변경"])}</div>' if x["변경"] else ""
     return (f'<div class="sh{" now" if x["date"] == today else ""}"><div class="d"><span>{DOW[x["date"].weekday()]}</span><b>{x["date"].day}</b></div>'
-            f'<div><div class="h">{escape(time)}<span>{escape(code)} · {side}</span></div>{bar}</div></div>')
+            f'<div><div class="h">{escape(time)}<span>{escape(code)} · {side}</span></div>{bar}{note}</div></div>')
 
 
 # ---------------- 소식 (게시판) ----------------

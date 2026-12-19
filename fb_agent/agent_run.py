@@ -44,7 +44,7 @@ def _collect() -> list:
         for r in store_db.requests(store_db.PENDING):
             if r["id"] not in running:
                 out.append(oa.plan_request(r, _decision(r, rows["date"].max(), set()), today))
-        out += oa.plan_shortage(today, _months(today, sa.data_version()))
+        out += oa.plan_shortage(today, sa.apply_adjust(_months(today, sa.data_version()), store_db.adjustments()))      # 승인한 신청까지 반영
     out += oa.plan_talk(assistant.staff_reply)
     out += oa.run_edu(today, b)
     oa.verify_edu(b)

@@ -8,7 +8,7 @@ from config import ASSETS
 
 
 def _logo(name: str) -> str:
-    return "data:image/svg+xml;base64," + b64encode((ASSETS / name).read_bytes()).decode()
+    return "data:image/png;base64," + b64encode((ASSETS / name).read_bytes()).decode()
 
 
 @st.cache_data(ttl=3600)
@@ -114,7 +114,7 @@ FOOT = """
 
 def render(login_box):
     """login_box(): 오른쪽 로그인 상자를 그리는 함수 (auth_ui 가 넘긴다)."""
-    st.html(NAV.replace("{logo}", _logo("logo-on-light.svg")))
+    st.html(NAV.replace("{logo}", _logo("logo-horizontal.png")))
     with st.container(key="lp-hero"):
         copy, box = st.columns([1.2, 1], gap="large", vertical_alignment="center")
         copy.html(HERO.replace("{icon_web}", ICON_WEB).replace("{icon_phone}", ICON_PHONE))
@@ -126,4 +126,4 @@ def render(login_box):
     cells = "".join(f'<div><b>{n}</b><span>{t}</span><em>{d}</em></div>' for n, t, d in facts())
     st.html(f'<section class="lp-sec" id="data"><div class="lp-wrap">'
             f'<h2>가상 값 없이, 매장의 기록으로</h2><div class="lp-facts">{cells}</div></div></section>')
-    st.html(FOOT.replace("{logo}", _logo("logo-on-light.svg")))
+    st.html(FOOT.replace("{logo}", _logo("logo-horizontal.png")))

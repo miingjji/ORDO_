@@ -17,7 +17,7 @@ class DeployReady(unittest.TestCase):
         self.assertEqual(root.read_text(encoding="utf-8"), app.read_text(encoding="utf-8"), "fb_agent/.streamlit/config.toml 을 바꿨다면 루트에도 같은 내용으로 복사하세요")
 
     def test_assets_exist(self):
-        for name in ("logo.svg", "logo-mark.svg", "logo-on-light.svg"):
+        for name in ("logo-horizontal.png", "logo-mark.png"):
             self.assertTrue((ASSETS / name).exists(), name)
 
     def test_no_cwd_relative_asset_paths(self):

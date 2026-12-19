@@ -87,7 +87,7 @@ class AppFlowTest(TempDB):
         staff = self._login_staff(name, "1234")
         self.assertEqual(staff.session_state["user"]["role"], "staff")
         self.assertEqual(len(staff.sidebar.button), 0)               # 관리자 메뉴가 없다
-        for tab in ("홈", "스케줄", "소식", "채팅"):                    # 아래 탭을 모두 열어 본다
+        for tab in ("홈", "스케줄", "교육", "소식", "채팅"):                    # 아래 탭을 모두 열어 본다
             staff.session_state["staff_nav"] = tab
             staff.run()
             self.assertFalse(staff.exception, tab)
@@ -95,10 +95,12 @@ class AppFlowTest(TempDB):
         staff.run()
         staff.button(key="wk_prev").click().run()
         self.assertFalse(staff.exception)
-        staff.session_state["staff_open"] = "교육"                   # 홈 교육 카드로 들어가는 교육 화면
+        staff.session_state["staff_nav"] = "교육"                     # 교육 첫 화면 → 배우는 화면
         staff.run()
+        staff.button(key="g_start").click().run()
         self.assertFalse(staff.exception)
-        staff.session_state["staff_open"] = None
+        staff.button(key="g_close").click().run()
+        self.assertFalse(staff.exception)
         staff.session_state["staff_nav"] = "신청"
         staff.run()
         staff.button(key="staff_send").click().run()

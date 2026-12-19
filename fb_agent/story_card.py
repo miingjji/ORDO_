@@ -47,16 +47,16 @@ _CSS = """
 .dots { display: flex; gap: 6px; justify-content: center; margin: 18px 0 4px; }
 .dots i { width: 8px; height: 8px; border-radius: 8px; background: #D1D6DB; transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
 .dots i.on { width: 24px; background: #3182F6; }
-.say { font-size: 22px; line-height: 1.6; font-weight: 600; letter-spacing: -0.01em; min-height: 180px; white-space: pre-line; padding: 12px 2px; animation: in 0.3s cubic-bezier(0.16, 1, 0.3, 1); text-wrap: pretty; }
+.say { font-size: 17px; line-height: 1.6; font-weight: 600; letter-spacing: -0.01em; min-height: 140px; white-space: pre-line; padding: 12px 2px; animation: in 0.3s cubic-bezier(0.16, 1, 0.3, 1); text-wrap: pretty; }
 @keyframes in { from { transform: translateX(24px); opacity: 0.2; } to { transform: none; opacity: 1; } }
 button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .key { display: inline; border: 0; border-radius: 10px; padding: 3px 10px; background: #FFE08A; color: transparent; font-weight: 750; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .key.open { background: #E8F3FF; color: #1B64DA; animation: pop 0.28s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes pop { from { transform: scale(0.94); } to { transform: none; } }
-.hint { font-size: 14px; color: #6B7684; text-align: center; min-height: 20px; }
+.hint { font-size: 13px; color: #6B7684; text-align: center; min-height: 20px; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: #fff; display: flex; gap: 10px; padding: 12px max(16px, calc(50vw - 224px)) calc(12px + env(safe-area-inset-bottom)); }
-.ok { flex: 1; min-height: 56px; border: 0; border-radius: 16px; background: #3182F6; color: #fff; font-size: 18px; font-weight: 700; }
-.back { width: 76px; min-height: 56px; border: 0; border-radius: 16px; background: #F2F4F6; color: #4E5968; font-size: 16px; font-weight: 650; }
+.ok { flex: 1; min-height: 56px; border: 0; border-radius: 16px; background: #3182F6; color: #fff; font-size: 16px; font-weight: 700; }
+.back { width: 76px; min-height: 56px; border: 0; border-radius: 16px; background: #F2F4F6; color: #4E5968; font-size: 15px; font-weight: 650; }
 button:focus-visible { outline: 3px solid #1B64DA; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .say, .key.open { animation: none; } .dots i { transition: none; } }
 """

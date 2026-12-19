@@ -6,12 +6,14 @@ import pandas as pd
 
 import sales_data as sd
 import stock_sim
+from calendar_data import Planned
 from config import TEST_MASTER
 from converter import to_boxes, to_grams
 from data import ITEMS, ITEMS_BY_CODE
 from errors import InvalidInputError
 from menu import STORES
 from models import StoreCalendar
+from order_units import UNIT_SHORT
 from reorder import Recommendation, recommend
 
 
@@ -32,6 +34,19 @@ def sim_stock(day: date) -> tuple[dict, dict | None]:
 def sim_on_order(day: date) -> dict:
     """{품목명: day 아침 이미 오는 중으로 볼 시뮬레이션 예상 입고(기본단위)}. 테스트 마스터이거나 쓸 예측이 없으면 {}."""
     return {} if TEST_MASTER else stock_sim.sim_inbound(day, ITEMS_BY_CODE)
+
+
+def order_forecast(day: date) -> tuple[list[Planned], date | None]:
+    """(마지막 월말 실사 다음 날부터의 발주일 예측, 실사일). 테스트 마스터이거나 쓸 예측이 없으면 ([], None)."""
+    t, origin = (None, None) if TEST_MASTER else stock_sim.month_plan(day)
+    if t is None:
+        return [], None
+    out = []
+    for r in t.itertuples():
+        it = ITEMS_BY_CODE.get(r.품목코드)
+        if it is not None:
+            out.append(Planned(r.발주일, r.입고예정일, it.name, it.supplier.name, f"{r.수량_발주단위:g}{UNIT_SHORT.get(r.발주단위, r.발주단위)}"))
+    return out, origin
 
 
 def sim_stock_note(day: date) -> str:

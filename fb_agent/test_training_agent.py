@@ -4,6 +4,7 @@ from datetime import date
 from types import SimpleNamespace
 
 import training_agent as ta
+import training_sheet as sheet
 
 
 def _plan(req, **kw):
@@ -86,6 +87,51 @@ class PlanTest(unittest.TestCase):
         self.assertTrue(any("명단에 없어요" in n for n in p2.notes))
 
 
+class TopicTest(unittest.TestCase):
+    def _id(self, word):
+        return next(c.id for c in ta.manual_chunks() if word in c.title)
+
+    def test_역할_업무가_먼저_공통이_뒤(self):
+        self.assertEqual(list(ta.topics("서버"))[:2], ["안내", "주문"])
+        self.assertNotIn("결제", ta.topics("서버"))
+        self.assertTrue(all(ta.COMMON in c.roles for cs in ta.topics(None).values() for c in cs))
+
+    def test_항목_이름은_비지_않고_업무_안에서_겹치지_않는다(self):
+        for role in (*ta.ROLES, None):
+            for area, cs in ta.topics(role).items():
+                names = [ta.topic_label(c.title) for c in cs]
+                self.assertTrue(all(names), area)
+                self.assertEqual(len(set(names)), len(names), (area, names))
+
+    def test_고른_부분이_근거의_맨_앞(self):
+        sid = self._id("3. 시팅 멘트")
+        p = ta.plan_topics("서버", [sid], issue="멘트·말투가 어색해요")
+        self.assertEqual((p.action, p.role, p.fmt, p.chunks[0].id), ("generate", "서버", "멘트 연습", sid))
+
+    def test_추가_내용으로_매뉴얼을_더_찾는다(self):
+        p = ta.plan_topics("서버", [self._id("3. 시팅 멘트")], note="테이블 세팅 순서도 틀려")
+        self.assertTrue(any("테이블 세팅" in c.title for c in p.chunks[1:]))
+
+    def test_매뉴얼에_없는_추가_내용은_관리자_글로만_싣는다(self):
+        sid = self._id("3. 시팅 멘트")
+        p = ta.plan_topics("서버", [sid], note="주식 투자를 몰라")
+        self.assertEqual([c.id for c in p.chunks], [sid])
+        self.assertTrue(any("찾지 못했어요" in n for n in p.notes))
+        self.assertIn("## 관리자 추가 내용\n주식 투자를 몰라", ta.to_markdown(ta.excerpt_material(p), p))
+
+    def test_글만_적으면_검색하고_없으면_거절(self):
+        self.assertEqual(ta.plan_topics("캐셔", [], note="전화응대 멘트가 어색해").action, "generate")
+        self.assertEqual(ta.plan_topics("서버", [], note="주식 투자를 몰라").action, "refuse")
+        self.assertEqual(ta.plan_topics("서버", []).action, "ask")
+
+    def test_추가_내용의_이름은_LLM에_보내지_않는다(self):
+        p = ta.plan_topics("서버", [self._id("3. 시팅 멘트")], note="민수가 이영희보다 느려요", name="김민수", roster=["김민수", "이영희"])
+        prompt = ta.build_prompt(p)
+        for n in ("민수", "이영희"):
+            self.assertNotIn(n, prompt)
+        self.assertIn("대상 직원", prompt)
+
+
 def _fake_post(payload, status=200, finish="stop"):
     sent = {}
 
@@ -137,6 +183,17 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("서명", md)
         self.assertIn("정답", md)
 
+    def test_문장에_섞인_조각_번호는_지운다(self):
+        m, _ = ta.validate(self._payload(goals=[f"목적을 안다. ({self.sid})"]), self.p.chunks)
+        md = ta.to_markdown(m, self.p)
+        self.assertIn("1. 목적을 안다.\n", md)
+        self.assertNotIn(self.sid, md)
+
+    def test_모델이_붙인_찌꺼기를_뗀다(self):
+        m, _ = ta.validate(self._payload(goals=["> 버스탑 80%가 차면 비운다."],
+                                         key_points=[{"text": "팬에 담는다. type: checklist", "source": self.sid}]), self.p.chunks)
+        self.assertEqual((m["goals"][0], m["key_points"][0]["text"]), ("버스탑 80%가 차면 비운다.", "팬에 담는다."))
+
     def test_울타리_친_JSON도_읽는다(self):
         self.assertEqual(ta.parse_json('설명\n```json\n{"a": 1}\n```'), {"a": 1})
         self.assertEqual(ta.parse_json('앞말 {"a": 2} 뒷말'), {"a": 2})
@@ -145,6 +202,44 @@ class GenerateTest(unittest.TestCase):
     def test_키_없으면_원문_발췌(self):
         md = ta.to_markdown(ta.excerpt_material(self.p), self.p)
         self.assertIn(self.p.chunks[0].text[:20], md)
+
+
+class SheetTest(unittest.TestCase):
+    def _plan(self, word):
+        return ta.plan_topics(None, [next(c.id for c in ta.manual_chunks() if word in c.title)], note="<b>창가</b> 주의")
+
+    def _material(self, p, **over):
+        sid = p.chunks[0].id
+        return {"title": "보완 <교육>", "goals": ["a"], "key_points": [{"text": f"소스 20g 담는다 ({sid})", "source": sid}],
+                "practice": [{"situation": "s", "text": "t", "source": sid}],
+                "quiz": [{"question": "q", "answer": "정답글", "source": sid}], "coach_tip": "c", **over}
+
+    def test_그림_연결은_모두_실제_쪽과_파일에_닿는다(self):
+        for word, file, _, _ in sheet.PICTURES:
+            hit = [c for c in ta.manual_chunks() if word in c.title]
+            self.assertEqual(len(hit), 1, word)
+            self.assertEqual(sheet.picture_for(hit[0])[0], file)
+
+    def test_근거로_쓴_쪽의_그림만_넣는다(self):
+        p = self._plan("3) 테이블 세팅")
+        self.assertEqual([x[0] for x in sheet.pictures(self._material(p), p)], ["01_테이블_기본세팅.png"])
+        self.assertIn("data:image/jpeg", sheet.print_html(self._material(p), p))
+        p = self._plan("4. 커피 머신")
+        self.assertNotIn("<img", sheet.print_html(self._material(p), p))
+
+    def test_글자는_안전하게_바꾸고_수량은_굵게(self):
+        p = self._plan("3) 테이블 세팅")
+        h = sheet.body(self._material(p), p)
+        self.assertIn("보완 &lt;교육&gt;", h)
+        self.assertIn("&lt;b&gt;창가", h)
+        self.assertIn("<b class='q'>20g</b>", h)
+        self.assertNotIn(p.chunks[0].id, h)
+
+    def test_인쇄본은_정답을_교육자용_칸에만(self):
+        p = self._plan("3) 테이블 세팅")
+        h = sheet.print_html(self._material(p), p)
+        self.assertNotIn("<details>", h)
+        self.assertGreater(h.index("정답글"), h.index("교육자용"))
 
 
 if __name__ == "__main__":

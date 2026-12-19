@@ -11,7 +11,7 @@ import accounts
 import store_db
 import style
 from config import ASSETS
-from menu import STORES, breadcrumb, icon_of
+from menu import STORES, breadcrumb
 from state import toggle_favorite
 
 
@@ -132,16 +132,17 @@ def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, s
     left, right = st.columns([5, 5], vertical_alignment="center")
     with left:
         if compact:
-            st.subheader(leaf_title, width="content")
+            st.title(leaf_title, width="content")
         else:
             with st.container(horizontal=True, vertical_alignment="center"):
-                st.title(leaf_title, icon=icon_of(leaf_id), width="content")
+                st.title(leaf_title, width="content")
                 fav = leaf_id in ss.favorites
                 st.button(":material/star:", key="fav_toggle", type="primary" if fav else "tertiary",
                           help="즐겨찾기 해제" if fav else "즐겨찾기에 추가", on_click=toggle_favorite, args=(leaf_id,))
-            st.caption(" › ".join(breadcrumb(leaf_id)))
+            with st.container(key="crumb"):
+                st.caption(" › ".join(breadcrumb(leaf_id)[:-1]))      # 마지막 이름은 바로 위 제목과 같아 뺀다
     with right:
-        with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center"):
+        with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", key="pagetools"):
             st.selectbox("매장", STORES, index=STORES.index(ss.store), key="store_widget", on_change=_set_store,
                          label_visibility="collapsed", width=140,
                          help="매장을 바꾸면 매출·인력·재고 화면이 해당 매장 기준으로 바뀝니다.")

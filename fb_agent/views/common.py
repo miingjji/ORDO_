@@ -58,6 +58,9 @@ def lead(summary: str, detail: str = "", icon: str = "", key: str = ""):
                 st.markdown(detail)
 
 
+COST_WORDS = ("원가율", "인건비", "FL 비율", "폐기", "취소")      # 오르면 나쁜 지표: 증감 색을 뒤집는다
+
+
 def kpis(items, key: str = ""):
     """items = [(라벨, 값, 보조문구 또는 None), ...] 를 카드 한 줄로. 같은 화면에 같은 라벨의 줄이 여러 번 나오면 key 로 구분한다."""
     with st.container(horizontal=True, key=f"kpirow-{key}{zlib.crc32('|'.join(i[0] for i in items).encode()):x}"):   # 칸 높이를 줄에서 맞춘다
@@ -65,7 +68,8 @@ def kpis(items, key: str = ""):
             with st.container(key=f"kpi-{key}{i}-{zlib.crc32(label.encode()):x}"):          # style.py 의 KPI 카드 CSS 대상
                 st.html(style.kpi_chip(label, i))
                 real = bool(delta) and re.match(r"^[+\-−]\d", delta) is not None          # +3.2% 같은 증감만 화살표·색을 쓰고, '영업일 28일' 같은 보조 문구는 그냥 글자로
-                st.metric(label, value, delta, delta_color="normal" if real else "off", delta_arrow="auto" if real else "off")
+                color = ("inverse" if any(w in label for w in COST_WORDS) else "normal") if real else "off"
+                st.metric(label, value, delta, delta_color=color, delta_arrow="auto" if real else "off")
 
 
 def pct_delta(now: float, before: float) -> str:

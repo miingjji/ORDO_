@@ -21,28 +21,43 @@ CHIPS = [(ICON_COLOR, "transparent")]   # 지표 아이콘은 색 칩 없이 한
 ICONS = [("매출", "payments"), ("객단가", "receipt_long"), ("객수", "groups"), ("근무", "badge"), ("인건", "badge"),
          ("긴급", "notification_important"), ("발주", "local_shipping"), ("양호", "task_alt"), ("재고", "inventory_2"),
          ("품목", "inventory_2"), ("일정", "event_available"), ("취소", "cancel"), ("입금", "account_balance_wallet"),
-         ("수수료", "percent"), ("입고", "move_to_inbox"), ("달성", "flag"), ("목표", "flag")]
+         ("수수료", "percent"), ("원가", "pie_chart"), ("FL", "pie_chart"), ("비율", "percent"), ("할인", "sell"), ("부가세", "receipt"),
+         ("폐기", "delete"), ("거래처", "handshake"), ("메뉴", "restaurant_menu"), ("결제", "credit_card"), ("청구", "request_quote"),
+         ("이상징후", "notifications"), ("요일", "calendar_month"), ("시간", "schedule"), ("부족", "person_remove"), ("여유", "person_add"), ("적정", "how_to_reg"), ("입고", "move_to_inbox"), ("달성", "flag"), ("목표", "flag")]
 
 PANEL = f"background: {SURFACE}; border: 1px solid {LINE}; border-radius: 14px; box-shadow: none;"
 
 CSS = f"""
 /* ---- 글: 숫자는 자리 폭을 맞추고, 한글은 단어 단위로 줄바꿈 ---- */
-.stApp {{ font-variant-numeric: tabular-nums; word-break: keep-all; text-rendering: optimizeLegibility; }}
+.stApp {{ background: {PAPER}; font-variant-numeric: tabular-nums; word-break: keep-all; text-rendering: optimizeLegibility; }}
 ::selection {{ background: {TINT}; color: {HEADING}; }}
 * {{ scrollbar-width: thin; scrollbar-color: #D1D6DB transparent; }}
 
 /* ---- 여백: 위쪽 머리 띠를 얇게 하고, 본문은 창 폭을 다 쓴다 ---- */
 [data-testid="stHeader"] {{ background: transparent; height: 2.5rem; }}
-.stMainBlockContainer {{ padding: 2.4rem 1.75rem 1.25rem; max-width: none; }}
+.stMainBlockContainer {{ padding: 1.9rem 1.75rem 2rem; max-width: none; }}
 @media (max-width: 1440px) {{ .stMainBlockContainer {{ padding-inline: 1.25rem; }} }}
-.stMainBlockContainer > [data-testid="stVerticalBlock"] {{ gap: 0.9rem; }}      /* 화면 최상위만 (달력 같은 중첩 격자는 그대로) */
+.stMainBlockContainer > [data-testid="stVerticalBlock"] {{ gap: 1rem; }}      /* 화면 최상위만 (달력 같은 중첩 격자는 그대로) */
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: 0.2rem; }}
 [data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {{ gap: 0.4rem; }}
 
 /* ---- 제목 ---- */
-h1 {{ color: {HEADING}; letter-spacing: -0.02em; line-height: 1.25; padding-bottom: 0.1rem; text-wrap: balance; }}
+h1 {{ color: {HEADING}; letter-spacing: -0.02em; line-height: 1.25; padding: 0 0 0.1rem; text-wrap: balance; }}
 h2, h3, h4 {{ color: {HEADING}; letter-spacing: -0.015em; text-wrap: balance; }}
-h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
+h4, [data-testid="stMarkdownContainer"] h4 {{ font-size: 1.1rem; font-weight: 700; padding: 0 0 0.25rem; }}
+/* 선택 안 된 라디오·체크박스도 흰 면 위에서 테두리가 보이게 */
+[data-testid="stRadioOption"]:not(:has(input:checked)) > div > div:first-child, [data-testid="stCheckbox"] label:not(:has(input:checked)) > span + div:not([data-testid]) {{ border-color: #B0B8C1; }}
+/* 올린 공지: 제목 > 본문 > 작성자 */
+.notice .h {{ font-size: 1.05rem; font-weight: 700; color: {HEADING}; }}
+.notice .pin {{ display: inline-block; font-size: 0.78rem; font-weight: 700; color: {SUBTLE}; background: {SIDE_HOVER}; border-radius: 6px; padding: 0.1rem 0.45rem; margin-right: 0.45rem; vertical-align: 1px; }}
+.notice .b {{ margin-top: 0.35rem; color: {SUBTLE}; line-height: 1.6; white-space: pre-wrap; }}
+.notice .m {{ margin-top: 0.4rem; font-size: 0.82rem; color: {MUTED}; }}
+/* 크기 단계: 화면 제목 1.75 > 대표 숫자 2.15 · 숫자 1.7 > 구역 1.3 > 면 머리 1.1 > 본문 1 > 라벨 0.87 > 보조 0.82 (rem, 숫자는 제목과 다른 줄기) */
+[data-testid="stHeaderActionElements"] {{ display: none; }}      /* 제목 옆 링크 아이콘 자리(빈칸)를 없앤다 */
+[data-testid="stHeadingIcon"] {{ color: {SUBTLE}; font-variation-settings: "FILL" 0, "wght" 400; }}
+[class*="st-key-crumb"] {{ margin-top: -0.55rem; }}
+[class*="st-key-crumb"] p {{ font-size: 0.85rem; color: {MUTED}; }}
+.st-key-pagetools button, .st-key-pagetools [data-testid="stSelectbox"] [role="group"] {{ min-height: 2.5rem; }}
 [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] * {{ color: {SUBTLE}; opacity: 1 !important; }}   /* 기본 캡션은 투명도 0.6이라 대비가 낮다. 회색 바탕 위에서도 4.5:1 이 넘게 진한 회색 */
 /* 안내·완료 상자는 정상 상태라 파랑·초록을 입히지 않는다(흰 면 + 회색 글자). 주의·오류만 색을 쓴다 */
 [data-testid="stAlertContainer"]:has(> [data-testid="stAlertContentInfo"]),
@@ -62,7 +77,7 @@ h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
 .stMainBlockContainer .is-panel {{ background: {SURFACE}; border-color: {LINE} !important; border-radius: 12px; }}
 /* 면 머리: 제목 + 오른쪽 도구, 아래 선으로 본문과 나눈다 */
 [class*="st-key-head-"] {{ padding: 0.8rem 1.15rem 0.75rem !important; border-bottom: 1px solid {LINE}; min-height: 3.4rem; }}
-[class*="st-key-head-"] h4 {{ padding: 0; margin: 0; font-size: 1.05rem; font-weight: 700; color: {HEADING}; line-height: 1.6; }}
+[class*="st-key-head-"] h4 {{ padding: 0; margin: 0; font-size: 1.1rem; font-weight: 700; color: {HEADING}; line-height: 1.6; }}
 [class*="st-key-head-"] .head-count {{ color: {MUTED}; font-weight: 600; font-size: 0.9rem; margin-left: 0.35rem; }}
 
 /* ---- 지표 칸: 라벨은 작게, 숫자는 크게. 아이콘은 오른쪽 위 회색 선으로만 ---- */
@@ -73,7 +88,13 @@ h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
 [class*="st-key-kpi-"] [data-testid="stMetricLabel"] {{ color: {SUBTLE}; font-weight: 600; font-size: 0.87rem; justify-content: flex-start; }}
 [class*="st-key-kpi-"] [data-testid="stMetricValue"], [class*="st-key-kpi-"] [data-testid="stMetricDelta"] {{ justify-content: flex-start; }}
 [class*="st-key-kpi-"] [data-testid="stMetricDelta"] > div {{ white-space: normal; overflow: visible; text-overflow: clip; }}
-[class*="st-key-kpi-"] [data-testid="stMetricValue"] {{ color: {HEADING}; font-size: clamp(1.35rem, 1.7vw, 1.7rem); letter-spacing: -0.02em; }}
+[class*="st-key-kpi-"] [data-testid="stMetricValue"] {{ color: {HEADING}; font-size: clamp(1.45rem, 1.75vw, 1.75rem); line-height: 1.25; letter-spacing: -0.025em; }}
+/* 한 줄에 지표가 셋 이상이면 첫 지표가 대표 숫자: 칸을 넓히고 숫자를 한 단계 키운다 */
+[class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"]:first-child:nth-last-child(n+3) {{ flex: 1.4 1 170px !important; }}
+[class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"]:first-child:nth-last-child(n+3) [data-testid="stMetricValue"],
+.st-key-kpis-home > [data-testid="stLayoutWrapper"]:first-child [data-testid="stMetricValue"] {{ font-size: clamp(1.75rem, 2.2vw, 2.2rem); }}
+.st-key-kpis-home > [data-testid="stLayoutWrapper"]:first-child {{ flex: 1.4 1 170px !important; }}
+::highlight(ordo-unit) {{ color: {MUTED}; }}      /* 숫자 뒤 단위(만원·명·%)는 한 톤 낮춰 숫자가 먼저 읽히게 (MOTION_JS 가 범위를 잡는다) */
 .chart-insight {{ font-size: 0.88rem; color: {MUTED}; margin: 0.1rem 0 -0.3rem; font-variant-numeric: tabular-nums; }}
 .chart-insight b {{ color: {INK}; font-weight: 650; margin-right: 0.2rem; }}
 .chart-insight span {{ color: #D1D6DB; margin: 0 0.55rem; }}
@@ -92,12 +113,15 @@ h4 {{ font-size: 1.02rem; font-weight: 700; padding: 0 0 0.25rem; }}
 
 /* ---- 필터 바 ---- */
 .st-key-filterbar {{ padding: 0.9rem 1.15rem; }}
+.st-key-filterbar [data-testid="stDateInput"], .st-key-filterbar [data-testid="stSelectbox"],
+.st-key-set_new_closed {{ max-width: 22rem; }}   /* 짧은 값이 화면 폭을 다 쓰지 않게 */
 
 /* ---- 입력칸: 흰 면 위에서도 회색 바탕 위에서도 보이도록 흰 칸 + 옅은 선 ---- */
-.stMainBlockContainer [data-baseweb="input"], .stMainBlockContainer [data-baseweb="select"] > div,
-.stMainBlockContainer [data-baseweb="textarea"] {{ background: {SURFACE}; border: 1px solid #D1D6DB; }}
-.stMainBlockContainer [data-baseweb="input"] input, .stMainBlockContainer [data-baseweb="textarea"] textarea {{ background: transparent; }}
-.stMainBlockContainer [data-baseweb="input"]:focus-within, .stMainBlockContainer [data-baseweb="select"] > div:focus-within {{ border-color: {ACCENT}; }}
+.stMainBlockContainer :is([data-testid="stTextInputRootElement"], [data-testid="stDateInputField"], [data-testid="stNumberInputContainer"],
+  [data-testid="stTextAreaRootElement"]), .stMainBlockContainer :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"] {{
+  background: {SURFACE}; border: 1px solid #D1D6DB; transition: border-color 0.15s; }}
+.stMainBlockContainer :is([data-testid="stTextInputRootElement"], [data-testid="stDateInputField"], [data-testid="stNumberInputContainer"],
+  [data-testid="stTextAreaRootElement"]):focus-within, .stMainBlockContainer :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"]:focus-within {{ border-color: {ACCENT}; }}
 
 /* ---- 표 ---- */
 [data-testid="stDataFrame"] {{ background: {SURFACE}; border-radius: 12px; overflow: hidden; }}
@@ -142,7 +166,9 @@ button:focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 [data-testid="stSidebar"] button p {{ text-align: left; }}
 [data-testid="stSidebar"] button[kind="tertiary"] {{ color: {SIDE_TEXT}; font-weight: 500; }}
 [data-testid="stSidebar"] button[kind="tertiary"]:hover {{ background: {SIDE_HOVER}; color: {HEADING}; }}
-[data-testid="stSidebar"] button[kind="primary"] {{ background: {SIDE_HOVER}; color: {HEADING}; border-color: transparent; font-weight: 700; }}
+[data-testid="stSidebar"] button[kind="primary"] {{ background: {TINT}; color: {ACCENT_DARK}; border-color: transparent; font-weight: 700; }}
+[data-testid="stSidebar"] button[kind="primary"] p {{ font-weight: 700; }}
+[data-testid="stSidebar"] button:is([kind="primary"], [kind="tertiary"]) {{ padding-inline: 0.7rem; border-width: 1px; border-style: solid; border-color: transparent; border-radius: 9px; }}   /* 고른 메뉴가 옆으로 밀리지 않게 안쪽 여백을 같게 */
 [data-testid="stSidebar"] button[kind="secondary"] {{ background: {SIDE_HOVER}; color: {SIDE_TEXT}; border-color: transparent; }}
 [data-testid="stSidebar"] [class*="st-key-rail_"] button {{ padding-inline: 0; justify-content: center; }}   /* 아이콘만 든 좁은 레일 버튼: 안쪽 여백이 크면 아이콘 칸이 줄어 잘린다 */
 [data-testid="stSidebar"] [class*="st-key-rail_"] button[kind="primary"] {{ background: {TINT}; color: {ACCENT_DARK}; }}
@@ -150,8 +176,10 @@ button:focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 [data-testid="stSidebar"] [class*="st-key-rail_"] button span[role="img"] {{ font-size: 1.3rem; line-height: 1; vertical-align: middle !important; }}   /* 아이콘만으로 찾는 레일이라 크게 */
 [data-testid="stSidebar"] [class*="st-key-rail_"] button[kind="tertiary"] {{ color: {SUBTLE}; }}
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"], [data-testid="stSidebar"] [data-testid="stCaptionContainer"] * {{ color: {SIDE_MUTED}; }}
-[data-testid="stSidebar"] .nav-sec {{ font-size: 0.74rem; font-weight: 700; color: {SIDE_MUTED}; margin: 0.9rem 0 0.15rem 0.7rem; letter-spacing: 0.02em; }}
-[data-testid="stSidebar"] button {{ min-height: 2.2rem; padding-block: 0.25rem; }}
+[data-testid="stSidebar"] .nav-sec {{ font-size: 0.92rem; font-weight: 750; color: {ACCENT_DARK}; letter-spacing: -0.01em; line-height: 1.3;
+  margin: 0.75rem 0 0.2rem; padding: 0.85rem 0.7rem 0; border-top: 1px solid {LINE}; }}   /* 업무 구역 제목: 메뉴 글자와 크기·굵기·색을 다르게 */
+[data-testid="stSidebar"] button {{ min-height: 2.15rem; padding-block: 0.2rem; }}
+[data-testid="stSidebar"] button p {{ font-size: 0.92rem; }}
 [data-testid="stSidebar"] button [data-testid="stIconMaterial"] {{ font-size: 1.15rem; color: {SUBTLE}; margin-right: 0.15rem; }}
 [data-testid="stSidebar"] button[kind="primary"] [data-testid="stIconMaterial"] {{ color: {ACCENT_DARK}; }}
 [class*="st-key-leadrow"] {{ gap: 0.4rem !important; align-items: center; }}
@@ -191,7 +219,13 @@ button:focus-visible {{ outline: 2px solid {ACCENT}; outline-offset: 2px; }}
 .st-key-panel-agent [data-testid="stChatInput"] > div {{ background: {SURFACE}; border: 1px solid #D1D6DB; border-radius: 12px; }}
 .st-key-panel-agent [data-testid="stChatMessage"] {{ padding: 0.5rem 0.65rem; }}
 
-@media (max-width: 640px) {{ .st-key-panel-tasks [data-testid="stSegmentedControl"] {{ overflow-x: auto; }} }}
+@media (max-width: 640px) {{
+  .st-key-panel-tasks [data-testid="stSegmentedControl"] {{ overflow-x: auto; }}
+  .st-key-task-headrow {{ display: none; }}      /* 줄이 세로로 쌓이는 폭에서는 열 이름이 의미가 없다 */
+  .stMainBlockContainer:not(:has(.st-key-staffnav)):not(:has(.st-key-lp-hero)) {{ padding-top: 3.8rem; }}      /* 위쪽 로고와 제목이 겹치지 않게 */
+  [class*="st-key-kpirow-"] > [data-testid="stLayoutWrapper"]:first-child:nth-last-child(n+3),
+  .st-key-kpis-home > [data-testid="stLayoutWrapper"]:first-child {{ flex: 1 1 100% !important; }}      /* 대표 지표는 한 줄을 다 쓴다 */
+}}
 
 /* ---- 창 높이 채우기: 고정 높이 칸들을 창 아래 끝까지 늘려 하단에 빈 회색 띠가 남지 않게 ---- */
 .st-key-agent-dock {{ position: sticky; top: 1rem; }}
@@ -257,6 +291,12 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 .roster tfoot td {{ position: sticky; bottom: 0; z-index: 1; background: #F9FAFB; border-top: 1px solid {LINE}; font-weight: 700; color: {HEADING}; padding-block: 0.45rem; }}
 .roster tfoot .nm, .roster tfoot .tot {{ z-index: 3; background: #F9FAFB; color: {MUTED}; font-size: 0.8rem; }}
 /* (Streamlit 은 높이 칸의 바깥 래퍼에 flex: 0 0 <높이>px 를 박아 두므로 래퍼 쪽을 바꿔야 한다) */
+
+/* ---- 모션: 차트는 새로 그려질 때 한 번 왼쪽부터 펼쳐진다. 숫자 모션은 MOTION_JS ---- */
+@keyframes ordo-reveal {{ from {{ clip-path: inset(0 100% 0 0); }} to {{ clip-path: inset(0 0 0 0); }} }}
+@media (prefers-reduced-motion: no-preference) {{
+  .stMainBlockContainer [data-testid="stVegaLiteChart"] > :is(svg, canvas) {{ animation: ordo-reveal 0.7s cubic-bezier(0.16, 1, 0.3, 1); }}
+}}
 
 /* style 만 담은 st.html 이 빈 줄을 만들지 않게 */
 [data-testid="stHtml"]:has(> style), [data-testid="stHtml"]:has(> script) {{ display: none; }}
@@ -381,10 +421,64 @@ PANEL_JS = """<script>
 </script>"""
 
 
+# 지표 숫자는 처음 나타날 때 0 에서, 값이 바뀌면(기간·월을 바꿀 때) 이전 값에서 새 값으로 짧게 세어 올라간다.
+# React 가 그린 글자 노드의 내용만 잠깐 바꾸고 끝나면 원래 글자로 돌려놓는다 — 원본 값·반올림·쉼표는 파이썬이 만든 그대로다.
+# 움직임 줄이기 설정이거나 탭이 가려져 있으면 바로 최종 값을 보여 준다. 날짜·시각처럼 세면 이상한 값은 움직이지 않는다.
+MOTION_JS = r"""<script>
+(() => {
+  if (window.__ordoCount) return; window.__ordoCount = true;
+  const SEL = '.stMainBlockContainer [data-testid="stMetricValue"], .lp-facts b';
+  const NUM = /^([+\-]?)(\d[\d,]*)(\.\d+)?(\s*(?:만원|억원|원|명|건|개월|개|일|%p|%|시간|곳|번|점|쪽|팩|박스|병)?)$/;
+  const MS = 650, state = new WeakMap();
+  const units = window.Highlight && CSS.highlights ? new Highlight() : null;
+  if (units) CSS.highlights.set('ordo-unit', units);
+  const textOf = el => { const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); return w.nextNode(); };
+  const parse = t => { const m = NUM.exec(t.trim()); if (!m) return null;
+    return {v: parseFloat((m[1] + m[2] + (m[3] || '')).replace(/,/g, '')), dec: m[3] ? m[3].length - 1 : 0, comma: m[2].includes(','), plus: m[1] === '+', unit: m[4]}; };
+  const fmt = (v, p) => (p.plus && v >= 0 ? '+' : '') + v.toLocaleString('en-US', {minimumFractionDigits: p.dec, maximumFractionDigits: p.dec, useGrouping: p.comma || Math.abs(v) >= 1000 && p.comma}) + p.unit;
+  const paint = (s, text) => {
+    s.last = text; if (s.node.data !== text) s.node.data = text;
+    if (!units) return;
+    if (s.range) units.delete(s.range);
+    const u = s.goal.unit.trim().length;
+    if (u) { s.range = new Range(); s.range.setStart(s.node, text.length - u); s.range.setEnd(s.node, text.length); units.add(s.range); }
+  };
+  const run = (el, node, text) => {
+    const goal = parse(text), old = state.get(el);
+    if (old) { cancelAnimationFrame(old.raf); clearTimeout(old.timer); if (old.range && units) units.delete(old.range); }
+    const label = el.closest('[data-testid="stMetric"]')?.querySelector('[data-testid="stMetricLabel"]')?.textContent || '';
+    const s = {node, target: text, last: text, goal, label}; state.set(el, s);
+    if (!goal) return;
+    const from = old && old.goal && old.label === label && old.goal.unit === goal.unit ? old.goal.v : 0;
+    if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches || from === goal.v) return paint(s, text);
+    const t0 = performance.now(), mine = () => node.isConnected && node.data === s.last;
+    const step = now => {
+      if (!mine()) return;
+      const k = Math.max(0, Math.min(1, (now - t0) / MS));
+      if (k >= 1) return paint(s, text);
+      paint(s, fmt(from + (goal.v - from) * (1 - Math.pow(1 - k, 4)), goal));
+      s.raf = requestAnimationFrame(step);
+    };
+    paint(s, fmt(from, goal)); s.raf = requestAnimationFrame(step);
+    s.timer = setTimeout(() => { if (mine()) paint(s, text); }, MS + 250);     // 프레임이 멈춰도 최종 값은 반드시 보인다
+  };
+  const scan = () => document.querySelectorAll(SEL).forEach(el => {
+    const node = textOf(el); if (!node) return;
+    const s = state.get(el);
+    if (s && s.node === node && (node.data === s.last || node.data === s.target)) return;
+    if (s && s.node !== node && node.data === s.target) { s.node = node; return paint(s, s.target); }
+    run(el, node, node.data);
+  });
+  new MutationObserver(scan).observe(document.body, {childList: true, subtree: true, characterData: true}); scan();
+})();
+</script>"""
+
+
 def inject():
     """모든 화면 맨 위에서 한 번 호출."""
     st.html(f"<style>{CSS}</style>")
     st.html(PANEL_JS, unsafe_allow_javascript=True)
+    st.html(MOTION_JS, unsafe_allow_javascript=True)
 
 
 def kpi_chip(label: str, index: int) -> str:

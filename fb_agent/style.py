@@ -255,7 +255,8 @@ table.toc td.rl {{ width: 9rem; color: {SUBTLE}; white-space: nowrap; }}
 .st-key-panel-brief [data-testid="stMetric"] {{ padding-block: 0.15rem; }}
 .alert-row {{ font-size: 0.9rem; line-height: 1.45; padding: 0.45rem 0; border-bottom: 1px solid #F2F4F6; }}
 .alert-row b.hot {{ color: {DANGER}; }} .alert-row b.warn {{ color: {WARN}; }} .alert-row span {{ color: {MUTED}; font-size: 0.82rem; }}
-[data-testid="stSidebarHeader"] img, [data-testid="stSidebarLogo"] {{ height: 2.4rem !important; max-width: 11rem; }}   /* ORDO 로고가 읽히게 */
+[data-testid="stSidebarHeader"] {{ height: auto !important; min-height: 4.9rem; padding-top: 0.75rem !important; padding-bottom: 0.4rem !important; }}
+[data-testid="stSidebarHeader"] img, [data-testid="stSidebarLogo"] {{ height: 3.6rem !important; max-width: 11rem; object-fit: contain; }}   /* ORDO 로고가 읽히게 */
 /* ---- 월간 근무표: 이름·합계·날짜 고정, 휴무는 회색, 연차·대휴는 파랑 글자, 주말 열은 옅은 회색 ---- */
 .roster-legend {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; font-size: 0.82rem; color: {SUBTLE}; }}
 .roster-legend .k {{ display: inline-flex; align-items: center; justify-content: center; min-width: 2.6rem; height: 1.5rem; padding: 0 0.4rem; border: 1px solid {LINE}; border-radius: 6px; background: {SURFACE}; color: {HEADING}; font-weight: 600; margin-left: 0.5rem; }}
@@ -315,7 +316,7 @@ html {{ scroll-behavior: smooth; }}
 
 .lp-nav {{ background: {SURFACE}; border-bottom: 1px solid {LINE}; }}
 .lp-nav .lp-wrap {{ display: flex; align-items: center; gap: 2.5rem; height: 4.25rem; }}
-.lp-brand img {{ height: 2.6rem; display: block; }}
+.lp-brand img {{ height: 3.5rem; display: block; }}
 .lp-links {{ display: flex; gap: 1.75rem; margin-right: auto; }}
 .lp-links a, .lp-foot a {{ color: {INK}; text-decoration: none; font-size: 0.95rem; font-weight: 600; }}
 .lp-links a:hover {{ color: {ACCENT_DARK}; }}
@@ -339,7 +340,7 @@ html {{ scroll-behavior: smooth; }}
 @media (max-width: 640px) {{   /* 휴대폰: 로그인 상자를 맨 위로, 소개는 그 아래 짧게 */
   .lp-nav .lp-wrap {{ height: 3.5rem; padding: 0 1.1rem; }}
   .lp-links, .lp-cta {{ display: none !important; }}
-  .lp-brand img {{ height: 30px; }}
+  .lp-brand img {{ height: 44px; }}
   .st-key-lp-hero {{ padding: 1.1rem 1rem 2rem; }}
   .st-key-lp-hero [data-testid="stHorizontalBlock"] {{ flex-direction: column-reverse !important; gap: 1.75rem; }}
   .st-key-lp-hero [data-testid="stColumn"] {{ width: 100% !important; flex: 1 1 100% !important; min-width: 0; }}
@@ -390,7 +391,7 @@ html {{ scroll-behavior: smooth; }}
 .lp-facts em {{ font-style: normal; color: {MUTED}; font-size: 0.87rem; line-height: 1.5; }}
 .lp-foot {{ border-top: 1px solid {LINE}; padding: 1.75rem 0 2.25rem; }}
 .lp-foot .lp-wrap {{ display: flex; align-items: center; gap: 1.5rem; }}
-.lp-foot img {{ height: 2rem; }} .lp-foot span {{ color: {MUTED}; font-size: 0.85rem; margin-right: auto; }}
+.lp-foot img {{ height: 3rem; }} .lp-foot span {{ color: {MUTED}; font-size: 0.85rem; margin-right: auto; }}
 
 @media (max-width: 900px) {{
   .lp-links {{ display: none; }} .lp-nav .lp-wrap {{ justify-content: space-between; }}

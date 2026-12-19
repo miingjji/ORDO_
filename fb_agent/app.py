@@ -12,7 +12,7 @@ from state import DOCK_RATIO, agent_mode, get_store, get_today, init_state
 from views import staff
 from viewport import mount_probe
 
-st.set_page_config(page_title="ORDO", page_icon=str(ASSETS / "logo-mark.svg"), layout="wide")
+st.set_page_config(page_title="ORDO", page_icon=str(ASSETS / "logo-mark.png"), layout="wide")
 style.inject()
 init_state()
 
@@ -26,7 +26,7 @@ if current_user() is None:      # 처음 접속하면 로그인 화면만 보여
 if current_user().get("role") == "staff":     # 직원은 어느 주소로 들어와도 직원 화면만 본다 (page.run 전에 멈춘다)
     staff.render(current_user(), logout)
     st.stop()
-st.logo(str(ASSETS / "logo-sidebar.svg"), size="large")     # 흰 사이드바 위라 글자가 진한 로고
+st.logo(str(ASSETS / "logo-horizontal.png"), size="large")
 apply_pending_navigation()
 
 leaf_id = current_leaf_id(page)

@@ -1,7 +1,12 @@
 """ORDO Guide: 신입 홀 직원 단계 학습 (Streamlit 비의존).
 
-단계: 기본(인사·기물·매장) → 메뉴 → 서비스(화법) → 모의고사. 문항은 data/guide/문항.json (개념마다 기본·유사 2문항).
+단계: 기본(인사·기물·매장) → 메뉴 → 서비스(화법) → 라벨(소비기한) → 모의고사. 문항은 data/guide/문항.json (개념마다 기본·유사 2문항).
 분기와 채점은 아래 코드 규칙만으로 정한다. LLM 은 오답 설명 문장을 다듬는 데에만 쓰고, 실패하면 미리 쓴 설명을 그대로 보여 준다.
+
+그림이 있는 개념은 그림.json 의 장면으로 가르친다. 학습 카드에서 그림의 자리를 눌러 설명을 읽고, 문항도 매장 상황을 준 뒤
+그림에서 알맞은 자리를 누르게 한다 (정답 = 자리 이름, 틀리면 누른 자리와 맞는 자리의 설명을 함께 보여 준다).
+
+라벨 문항은 보기를 고르지 않고 빈 라벨의 칸을 채운다. 정답은 label_rules 가 매장 기준표(라벨.json)로 계산한다.
 
 한 개념의 흐름
   학습 카드 → 기본 문항
@@ -12,7 +17,7 @@
         복습에서 맞힘       → 통과(복습)
         복습에서도 틀림     → 미통과
 단계 끝: 통과한 개념 비율이 단계통과(0.8) 이상이면 다음 단계, 아니면 미통과 개념만 다시.
-세 단계를 다 통과하면 모의고사(개념마다 1문항, 아직 안 본 문항 먼저, 풀이 중 정답 안내 없음).
+모든 단계를 통과하면 모의고사(개념마다 1문항, 아직 안 본 문항 먼저, 풀이 중 정답 안내 없음).
   모의고사통과(0.7) 이상 → 수료. 미만 → 정답률이 가장 낮은 단계의 틀린 개념을 다시 학습한 뒤 모의고사 재응시.
 
 상태(state)는 JSON 으로 저장할 수 있는 dict 이고 store_db 에 직원별로 저장한다.
@@ -25,11 +30,84 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+import label_rules
+
 BANK_PATH = Path(__file__).resolve().parent / "data" / "guide" / "문항.json"
+SCENE_PATH = BANK_PATH.parent / "그림.json"
 IMG_DIR = BANK_PATH.parent / "img"
 
 FIRST, SECOND, REVIEWED, FAILED, NEEDS_REVIEW = "1차", "2차", "복습 통과", "미통과", "복습 필요"
 PASSED = (FIRST, SECOND, REVIEWED)
+
+
+# ---------------- 그림 장면 ----------------
+@dataclass(frozen=True)
+class Spot:
+    name: str
+    box: tuple[float, ...] | None    # 왼쪽, 위, 폭, 높이 (사진·글자 칸은 없음)
+    text: str
+    round: bool = False
+    decoy: bool = False              # 문제에만 나오는 틀린 자리
+    background: bool = False         # 학습에만 나오는 자리
+    photo: str | None = None         # 칸에 쓰는 사진 파일
+
+
+@dataclass(frozen=True)
+class Scene:
+    sid: str
+    image: str | None
+    spots: tuple[Spot, ...]
+    guide: str
+    area: tuple[float, ...] | None   # 잘라 쓸 범위 (칸 배열이면 없음)
+    columns: int                     # 0 이면 그림 한 장, 아니면 사진 칸 수
+    captions: bool                   # 문제에서도 이름을 보여 준다 (이름이 정답이 아닌 장면)
+    ask_dots: bool
+    erase: tuple = ()
+    max_width: int | None = None
+    learn_captions: bool = False     # 학습에서만 이름을 보여 준다
+    zoom: bool = False               # 고른 사진을 크게 보여 준다
+    base_w: int = 1623               # 좌표를 적을 때의 그림 폭. 0 이면 원본 폭 그대로
+
+    def choices(self) -> list[str]:
+        """문제에서 누를 수 있는 자리 이름."""
+        return list(dict.fromkeys(s.name for s in self.spots if not s.background))
+
+    def text_of(self, name: str) -> str:
+        return next(s.text for s in self.spots if s.name == name)
+
+
+@lru_cache(maxsize=1)
+def scenes() -> dict[str, Scene]:
+    raw = json.loads(SCENE_PATH.read_text(encoding="utf-8"))["장면"]
+    out = {}
+    for sid, r in raw.items():
+        spots = tuple(Spot(s["이름"], tuple(s["위치"]) if "위치" in s else None, s["설명"], s.get("모양") == "원", s.get("함정", False),
+                           s.get("배경", False), s.get("사진"))
+                      for s in r["자리"])
+        out[sid] = Scene(sid, r.get("그림"), spots, r["안내"], tuple(r["범위"]) if "범위" in r else None, r.get("배열", 0),
+                         r.get("이름표", False), r.get("문제모양") == "점", tuple(tuple(x) for x in r.get("지우기", [])),
+                         r.get("최대폭"), r.get("이름표", False) or r.get("학습이름표", False), r.get("크게", False), r.get("기준폭", 1623))
+    return out
+
+
+def check_scenes() -> list[str]:
+    """장면 규칙: 그림 파일 있음, 자리마다 설명 있음, 자리가 잘라 쓰는 범위 안에 있음."""
+    out = []
+    for sc in scenes().values():
+        if sc.image and not (IMG_DIR / sc.image).exists():
+            out.append(f"장면 {sc.sid}: 그림 {sc.image} 없음")
+        if not sc.area and not sc.columns:
+            out.append(f"장면 {sc.sid}: 범위가 없음")
+        for s in sc.spots:
+            if s.photo and not (IMG_DIR / s.photo).exists():
+                out.append(f"장면 {sc.sid}: 사진 {s.photo} 없음")
+            if not s.text:
+                out.append(f"장면 {sc.sid}: {s.name} 설명 없음")
+            if sc.area:
+                (x, y, w, h), (ax, ay, aw, ah) = s.box, sc.area
+                if x < ax or y < ay or x + w > ax + aw or y + h > ay + ah:
+                    out.append(f"장면 {sc.sid}: {s.name} 자리가 범위 밖")
+    return out
 
 
 # ---------------- 문항 ----------------
@@ -39,7 +117,9 @@ class Question:
     text: str
     answer: str
     wrong: tuple[str, ...]
-    image: str | None = None         # 문제용 그림 (정답 글자를 지운 그림)
+    scene: str | None = None         # 있으면 보기 대신 그림에서 자리를 누른다 (answer·wrong = 자리 이름)
+    show: tuple[str, ...] = ()       # 힌트로 이름을 남겨 두는 자리
+    label: label_rules.Task | None = None    # 있으면 빈 라벨을 채운다 (answer = 채운 라벨)
 
     def options(self, seed: str = "") -> list[str]:
         """보기 순서는 문항마다 고정(같은 직원이 다시 봐도 같은 순서)."""
@@ -61,6 +141,9 @@ class Concept:
     manual_text: str | None = None
     sheet: str | None = None         # 신입 교육 시험지 번호
     image: str | None = None
+    scene: str | None = None         # 학습 카드에서 눌러 보는 그림 장면
+    label: label_rules.Task | None = None    # 학습 카드에서 눌러 보는 다 적은 라벨
+    label_items: tuple[str, ...] = ()        # 학습 카드에 보여 줄 기준표 품목
 
     @property
     def source(self) -> str:
@@ -68,6 +151,8 @@ class Concept:
         if self.page:
             where = "" if self.page.startswith("쪽번호") else f" {self.page}"
             parts.append(f"매뉴얼{where} · {self.manual_title.split(' — ')[-1]}")
+        if self.label_items:
+            parts.append("수원점 라벨 기준표")
         if self.sheet:
             parts.append(f"신입 교육 시험지 {self.sheet}")
         return " / ".join(parts)
@@ -101,6 +186,17 @@ def _resolve(key: str | None, chunks) -> tuple:
     return hits[0].page, hits[0].title, hits[0].text, None
 
 
+def _question(qid: str, q: dict) -> Question:
+    if "라벨" in q:
+        t = label_rules.task(q["라벨"], seed=qid)
+        return Question(qid, q["q"], t.text(), t.wrongs(), label=t)
+    sc = scenes().get(q.get("장면"))
+    if sc is None:
+        return Question(qid, q["q"], q["정답"], tuple(q.get("오답", ())), q.get("장면"))
+    show = tuple(q.get("보이기", ()))
+    return Question(qid, q["q"], q["정답"], tuple(n for n in sc.choices() if n != q["정답"] and n not in show), sc.sid, show)
+
+
 def load_bank(path: Path = BANK_PATH, chunks=None) -> Bank:
     if chunks is None:
         import training_agent
@@ -113,13 +209,14 @@ def load_bank(path: Path = BANK_PATH, chunks=None) -> Bank:
             page, mtitle, mtext, err = _resolve(c.get("근거"), chunks)
             if err:
                 problems.append(f"{c['id']}: {err}")
-            qs = tuple(Question(f"{c['id']}#{i}", q["q"], q["정답"], tuple(q["오답"]), q.get("그림")) for i, q in enumerate(c["문항"]))
+            qs = tuple(_question(f"{c['id']}#{i}", q) for i, q in enumerate(c["문항"]))
             concepts[c["id"]] = Concept(c["id"], c["제목"], st["id"], c["설명"], qs, c.get("근거"), page, mtitle, mtext,
-                                        c.get("시험지"), c.get("그림"))
+                                        c.get("시험지"), c.get("그림"), c.get("장면"),
+                                        label_rules.task(c["라벨"]) if "라벨" in c else None, tuple(c.get("라벨품목", ())))
             ids.append(c["id"])
         stages.append(Stage(st["id"], st["이름"], tuple(ids)))
     bank = Bank(tuple(stages), concepts, float(raw["단계통과"]), float(raw["모의고사통과"]), problems)
-    bank.problems += check_bank(bank)
+    bank.problems += check_scenes() + check_bank(bank)
     return bank
 
 
@@ -129,22 +226,55 @@ def bank() -> Bank:
 
 
 def check_bank(b: Bank) -> list[str]:
-    """문항 품질 규칙: 근거 있음, 기본·유사 2문항, 보기 4개, 보기 중복 없음, 정답이 오답에 섞이지 않음, 그림 파일 있음."""
+    """문항 품질 규칙: 근거 있음, 기본·유사 2문항, 보기 3~4개, 보기 중복 없음, 정답만 길지 않음, 정답이 오답에 섞이지 않음, 그림 파일 있음.
+    그림을 누르는 문항은 정답 자리가 장면에 있고, 힌트로 드러나지 않고, 고를 자리가 3곳 이상이어야 한다."""
     out = []
     for c in b.concepts.values():
+        if set(c.label_items) - set(label_rules.items()):
+            out.append(f"{c.cid}: 기준표에 없는 품목이 있음")
         if not (c.page or c.sheet):
             out.append(f"{c.cid}: 매뉴얼·시험지 근거가 없음")
         if len(c.questions) != 2:
             out.append(f"{c.cid}: 문항이 {len(c.questions)}개 (기본·유사 2개여야 함)")
         for q in c.questions:
             opts = [q.answer, *q.wrong]
-            if len(opts) != 4 or len(set(opts)) != 4:
-                out.append(f"{q.qid}: 보기 4개가 서로 달라야 함")
-            if q.image and not (IMG_DIR / q.image).exists():
-                out.append(f"{q.qid}: 문제 그림 {q.image} 없음")
+            if q.label:
+                if any(q.label.answer[k] not in o or len(o) < 3 for k, o in q.label.options.items()):
+                    out.append(f"{q.qid}: 라벨 칸마다 정답을 넣은 보기가 3개 이상이어야 함")
+                continue
+            if q.scene:
+                sc = scenes().get(q.scene)
+                if sc is None:
+                    out.append(f"{q.qid}: 장면 {q.scene} 없음")
+                elif q.answer not in sc.choices() or q.answer in q.show or len(opts) < 3:
+                    out.append(f"{q.qid}: 그림에서 고를 자리가 맞지 않음")
+                elif set(q.show) - set(sc.choices()):
+                    out.append(f"{q.qid}: 보이기에 없는 자리 이름이 있음")
+                continue
+            if len(opts) not in (3, 4) or len(set(opts)) != len(opts):
+                out.append(f"{q.qid}: 보기 3~4개가 서로 달라야 함")
+            elif len(q.answer) > max(map(len, q.wrong)) + 3:
+                out.append(f"{q.qid}: 정답이 다른 보기보다 눈에 띄게 김")
+        if c.scene and c.scene not in scenes():
+            out.append(f"{c.cid}: 장면 {c.scene} 없음")
         if c.image and not (IMG_DIR / c.image).exists():
             out.append(f"{c.cid}: 그림 {c.image} 없음")
     return out
+
+
+def sentences(text: str) -> list[str]:
+    """설명을 문장으로 나눈다. 따옴표 안의 멘트는 나누지 않는다."""
+    out, buf, inside = [], "", False
+    for i, ch in enumerate(text):
+        buf += ch
+        if ch == '"':
+            inside = not inside
+        elif ch in "“”":
+            inside = ch == "“"
+        if ch == "." and not inside and text[i + 1:i + 2] == " " and len(buf) > 1 and buf[-2] in "다요":
+            out.append(buf.strip())
+            buf = ""
+    return out + ([buf.strip()] if buf.strip() else [])
 
 
 # ---------------- 상태 ----------------
@@ -153,6 +283,19 @@ def new_state(b: Bank) -> dict:
           "cur": None, "result": None, "first_try": {}, "passed_stages": [], "mock": None, "mock_history": []}
     _advance(st)
     return st
+
+
+def sync(b: Bank, st: dict) -> bool:
+    """문항 파일에 단계·개념이 늘어난 뒤에도 저장된 진도를 이어 간다. 모의고사 중이면 아직 안 배운 단계로 돌린다. 바꿨으면 True."""
+    if st["mode"] != "mock" or {c for c, _ in st["mock"]["items"]} == set(b.concepts):
+        return False
+    nxt = next((i for i, s in enumerate(b.stages) if s.sid not in st["passed_stages"]), None)
+    if nxt is None:
+        _start_mock(b, st)
+    else:
+        st.update(mode="learn", mock=None, stage=nxt, result=None, queue=list(b.stages[nxt].concepts))
+        _advance(st)
+    return True
 
 
 def _advance(st: dict) -> None:

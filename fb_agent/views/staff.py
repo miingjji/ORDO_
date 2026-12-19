@@ -1,4 +1,4 @@
-"""직원 휴대폰 화면 (앱 구조): 아래 탭 = 홈 · 스케줄 · 소식 · 채팅 · 신청. 교육은 홈의 교육 카드에서 들어간다.
+"""직원 휴대폰 화면 (앱 구조): 아래 탭 = 홈 · 스케줄 · 교육 · 소식 · 채팅 · 신청.
 
 매장에서 밴드로 하던 일을 한곳에 모았다. 공지와 주간 스케줄은 '소식'에 게시글로 올라오고(채팅과 분리),
 근무 신청을 보내면 채팅방에 자동으로 알림이 올라가며 관리자가 승인·반려하면 그 결과도 올라간다.
@@ -23,7 +23,7 @@ from views.hr import shift_time
 STATUS_CLASS = {store_db.PENDING: "wait", store_db.APPROVED: "ok", store_db.REJECTED: "no", store_db.CANCELED: "off"}
 AHEAD_DAYS = 62
 DOW = "월화수목금토일"
-NAV = {"홈": ":material/home:", "스케줄": ":material/calendar_view_week:", "소식": ":material/campaign:",
+NAV = {"홈": ":material/home:", "스케줄": ":material/calendar_view_week:", "교육": ":material/school:", "소식": ":material/campaign:",
        "채팅": ":material/forum:", "신청": ":material/edit_calendar:"}
 
 APP_CSS = """
@@ -38,7 +38,7 @@ APP_CSS = """
   padding: 0.35rem max(0.5rem, calc(50vw - 240px)) calc(0.35rem + env(safe-area-inset-bottom)); }
 .st-key-staffnav [data-testid="stElementContainer"], .st-key-staffnav [data-testid="stLayoutWrapper"], .st-key-staffnav [data-testid="stButtonGroup"],
 .st-key-staffnav [role="radiogroup"] { width: 100% !important; max-width: none !important; }
-.st-key-staffnav [role="radiogroup"] { display: grid !important; grid-template-columns: repeat(5, 1fr); gap: 0; }
+.st-key-staffnav [role="radiogroup"] { display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 0; }
 .st-key-staffnav button p { white-space: nowrap; overflow: visible !important; text-overflow: clip !important; }
 .st-key-staffnav button { border: 0 !important; background: transparent !important; box-shadow: none !important; width: 100%;
   min-height: 3.3rem; padding: 0.25rem 0 !important; color: #8B95A1 !important; border-radius: 10px !important; }
@@ -187,31 +187,19 @@ def _my_shift(name: str, day) -> str:
 def render(user: dict, on_logout):
     name = user["name"]
     st.html(APP_CSS)
-    with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
+    with st.container(horizontal=True, vertical_alignment="center", horizontal_alignment="distribute", key="appbar"):
         st.html(f'<div class="app-bar"><div class="t">ORDO</div><div class="s">{escape(get_store())} · {escape(name)}님</div></div>', width="content")
         st.button("", icon=":material/logout:", on_click=on_logout, type="tertiary", help="로그아웃", key="staff_logout")
     with st.container(key="staffnav"):
         tab = st.segmented_control("메뉴", list(NAV), default="홈", key="staff_nav", label_visibility="collapsed",
-                                   format_func=lambda k: f"{NAV[k]} {k}", on_change=_close_open) or "홈"
-    if st.session_state.get("staff_open") == "교육":            # 홈의 교육 카드에서 들어온 화면
-        st.button("홈으로", icon=":material/arrow_back:", type="tertiary", on_click=_close_open, key="edu_back")
-        return guide_view.staff_tab(name)
-    {"홈": _home, "스케줄": _schedule, "소식": _board, "채팅": _chat, "신청": _requests_page}[tab](name)
+                                   format_func=lambda k: f"{NAV[k]} {k}") or "홈"
+    {"홈": _home, "스케줄": _schedule, "교육": guide_view.staff_tab, "소식": _board, "채팅": _chat, "신청": _requests_page}[tab](name)
 
 
 def _go(tab: str, **state):
     st.session_state.staff_nav = tab
-    st.session_state.staff_open = None
     for k, v in state.items():
         st.session_state[k] = v
-
-
-def _open(page: str):
-    st.session_state.staff_open = page
-
-
-def _close_open():
-    st.session_state.staff_open = None
 
 
 def _initial(n: str) -> str:
@@ -320,7 +308,7 @@ def _edu_card(name: str):
         st.html(f'<div class="edu"><div class="lb">신입 교육 · {escape(stage)} 단계</div>'
                 f'<div class="big">{pct}%</div><div class="bar"><i style="width:{pct}%"></i></div>'
                 f'<div class="sub" style="margin-top:.5rem">교육을 마치기 전에는 선배와 함께하는 교육 근무로 배치돼요.</div></div>')
-        st.button("이어서 공부하기", icon=":material/school:", type="primary", width="stretch", on_click=_open, args=("교육",), key="home_edu")
+        st.button("이어서 공부하기", icon=":material/school:", type="primary", width="stretch", on_click=_go, args=("교육",), kwargs={"g_open": True}, key="home_edu")
 
 
 def _when(n: dict) -> str:

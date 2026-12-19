@@ -157,7 +157,7 @@ class Scenarios(unittest.TestCase):
         G.continue_after_result(self.b, self.st)
         self.assertTrue(G.completed(self.st))
         s = G.summary(self.b, self.st)
-        self.assertEqual((s["진행"], s["완료"], s["통과 단계"]), ("수료", True, 3))
+        self.assertEqual((s["진행"], s["완료"], s["통과 단계"]), ("수료", True, len(self.b.stages)))
 
     # 10
     def test_10_progress_saved_and_resumed_from_db(self):
@@ -189,14 +189,89 @@ class Bank(unittest.TestCase):
         for c in b.concepts.values():
             self.assertTrue(c.source, c.cid)
 
-    def test_picture_questions_hide_the_answer(self):
-        """그림 문항은 정답 글자를 지운 문제용 그림(q_*)을 쓰고, 정답이 적힌 학습 그림은 카드·오답 설명에만 쓴다."""
+    def test_picture_questions_are_tapped_not_numbered(self):
+        """그림 문항은 번호 맞히기가 아니라 그림에서 자리를 누르고, 같은 장면을 학습 카드에서 먼저 눌러 본다."""
         b = G.bank()
-        pics = [q for c in b.concepts.values() for q in c.questions if q.image]
-        self.assertGreaterEqual(len(pics), 8)
-        for q in pics:
-            self.assertTrue(q.image.startswith("q_"), q.qid)
-            self.assertTrue((G.IMG_DIR / q.image).exists(), q.qid)
+        taps = [(c, q) for c in b.concepts.values() for q in c.questions if q.scene]
+        self.assertGreaterEqual(len(taps), 12)
+        for c, q in taps:
+            self.assertEqual(c.scene, q.scene, q.qid)
+            self.assertNotRegex(q.text, r"\d번", q.qid)
+            self.assertTrue(G.scenes()[q.scene].text_of(q.answer), q.qid)
+            for w in q.wrong:
+                self.assertTrue(G.scenes()[q.scene].text_of(w), q.qid)
+
+    def test_hidden_spot_names_are_not_sent_to_the_browser(self):
+        """문제 화면에는 가린 자리의 이름·설명을 보내지 않는다. 힌트로 남긴 자리만 이름이 있다."""
+        import tap_scene
+        from unittest import mock
+        for c in G.bank().concepts.values():
+            for q in c.questions:
+                sc = G.scenes().get(q.scene)
+                if sc is None or sc.captions:
+                    continue
+                with mock.patch.object(tap_scene, "_COMPONENT") as comp:
+                    comp.return_value.pick = None
+                    self.assertIsNone(tap_scene.ask(q.scene, "k", q.show))
+                spots = comp.call_args.kwargs["data"]["spots"]
+                labels = {s["label"] for s in spots}
+                self.assertNotIn(q.answer, labels, q.qid)
+                self.assertFalse(any("name" in s or "text" in s for s in spots), q.qid)
+                self.assertTrue(any(sc.spots[s["id"]].name == q.answer for s in spots), q.qid)
+
+    def test_answers_do_not_stand_out(self):
+        """글자 문항은 길이만 보고 맞힐 수 없어야 한다: 정답이 혼자 가장 긴 문항이 네 문항에 하나(우연 수준)를 넘지 않는다."""
+        qs = [q for c in G.bank().concepts.values() for q in c.questions if not q.scene and not q.label]
+        longest = [q.qid for q in qs if len(q.answer) > max(map(len, q.wrong))]
+        self.assertLessEqual(len(longest) / len(qs), 0.25, longest)
+
+    def test_same_flavor_is_picked_together(self):
+        """샘플러의 같은 맛 두 알은 한 묶음이라 한 번에 골라진다."""
+        import tap_scene
+        from unittest import mock
+        with mock.patch.object(tap_scene, "_COMPONENT") as comp:
+            comp.return_value.pick = None
+            tap_scene.ask("sampler", "k")
+        spots = comp.call_args.kwargs["data"]["spots"]
+        groups = [s["group"] for s in spots]
+        self.assertEqual((len(spots), len(set(groups))), (10, 5))
+        self.assertTrue(all(groups.count(g) == 2 for g in groups))
+
+    def test_label_dates_follow_the_store_rules(self):
+        import label_rules as L
+        self.assertEqual(len(L.items()), 15)
+        t = lambda item, day, **k: L.task({"품목": item, "날짜": day, **k}).answer
+        self.assertEqual(t("로즈마리", "2025-11-19"), {"kind": "소분", "inner": "25.11.19 ~ 25.11.25", "legal": L.BLANK})      # 매장 라벨 작성 예시
+        self.assertEqual(t("무순", "2026-12-30")["inner"], "26.12.30 ~ 27.01.01")
+        self.assertEqual(t("배합초", "2026-12-01")["inner"], "26.12.01 ~ 26.12.30")
+        self.assertEqual(t("라웨이황과", "2026-12-19", 시각="10:00")["inner"], "12/19 10:00 ~ 12/19 22:00")                  # 매뉴얼 제조법과 같음
+        self.assertEqual(t("절인 오이", "2026-12-19", 시각="20:00")["inner"], "12/19 20:00 ~ 12/20 20:00")
+        pack = t("포장 3종", "2026-12-19", 유통기한={"짜사이": "2027-02-03", "생강채": "2027-01-20", "배합초": "2027-01-09"})
+        self.assertEqual((pack["inner"], pack["legal"]), ("26.12.19", "짜사이 27.02.03 · 생강채 27.01.20 · 배합초 27.01.09"))
+
+    def test_label_answer_is_not_sent_to_the_browser(self):
+        import label_card
+        from unittest import mock
+        for q in (q for c in G.bank().concepts.values() for q in c.questions if q.label):
+            with mock.patch.object(label_card, "_COMPONENT") as comp:
+                comp.return_value.done = None
+                self.assertIsNone(label_card.write(q.label, "k"))
+            self.assertFalse({"right", "picks", "notes"} & set(comp.call_args.kwargs["data"]), q.qid)
+            self.assertEqual(q.label.text(q.label.picks(q.answer)), q.answer)
+            self.assertNotIn(q.answer, q.wrong)
+
+    def test_saved_mock_restarts_when_a_stage_is_added(self):
+        """라벨 단계가 생기기 전에 모의고사를 보던 직원은 라벨 단계부터 배운다."""
+        b, st = G.bank(), G.new_state(G.bank())
+        st["passed_stages"] = [s.sid for s in b.stages[:-1]]
+        st.update(mode="mock", mock={"items": [[c, 0] for s in b.stages[:-1] for c in s.concepts], "pos": 3, "answers": {}})
+        self.assertTrue(G.sync(b, st))
+        self.assertEqual(G.current(b, st)["stage"].sid, b.stages[-1].sid)
+        self.assertFalse(G.sync(b, st))
+
+    def test_sentences_keep_quotes_together(self):
+        self.assertEqual(G.sentences('먼저 "반갑습니다. 딘타이펑입니다." 라고 합니다. 다른 직원이 따라 합니다.'),
+                         ['먼저 "반갑습니다. 딘타이펑입니다." 라고 합니다.', "다른 직원이 따라 합니다."])
 
     def test_store_corrections_are_applied(self):
         """매장 확정 정답: 뚜껑 하나만 오픈, 화장실은 입구 나가서 왼쪽, 판매하지 않는 메뉴 제외."""

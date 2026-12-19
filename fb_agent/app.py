@@ -1,5 +1,6 @@
 import streamlit as st
 
+import notify
 import routing
 import style
 from agent_context import build_context
@@ -33,7 +34,7 @@ leaf_id = current_leaf_id(page)
 redirect_unit(leaf_id)
 leaf = get_leaf(leaf_id)
 start_page = leaf.view == "home.start"      # 첫 화면: 지표·할 일·이번 주·에이전트를 한 화면에 (에이전트는 본문 안에)
-chat_page = leaf.view in ("ai.chat", "ai.workspace") or start_page   # 본문이 곧 대화창인 화면은 에이전트 패널을 숨김
+chat_page = leaf.view in ("ai.chat", "ai.workspace")   # 본문이 곧 대화창인 화면은 에이전트 패널을 숨김
 mode = agent_mode()
 ctx = build_context()
 
@@ -52,4 +53,5 @@ if side is not None:
     with side:
         agent_dock(ctx)
 
+notify.render(leaf_id)
 mount_probe()   # 창 폭 측정 (맨 아래, 높이 0)

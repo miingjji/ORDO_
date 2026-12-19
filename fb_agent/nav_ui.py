@@ -56,12 +56,12 @@ def redirect_unit(leaf_id: str):
 
 
 ICONS = {   # 메뉴마다 아이콘: 글자만 늘어선 목록보다 훑어보기 쉽게
-    "home": "today", "home-closing": "receipt_long", "home-dashboard": "calendar_month", "agent": "forum",
+    "home": "today", "home-closing": "receipt_long", "home-dashboard": "calendar_month", "agent": "smart_toy",
     "sales-overview": "monitoring", "sales-guests": "group", "menu-analysis": "restaurant_menu", "pay-cancel": "credit_card",
     "settlement": "account_balance", "sales-fl": "pie_chart",
     "po-flow": "shopping_cart", "po-analysis": "query_stats", "receiving": "local_shipping", "stock": "inventory_2",
     "stock-io": "swap_horiz",
-    "hr-work": "calendar_view_week", "hr-swap": "how_to_reg", "hr-band": "campaign", "hr-cost": "payments", "hr-edu": "school",
+    "hr-work": "calendar_view_week", "hr-swap": "how_to_reg", "hr-band": "forum", "hr-cost": "payments", "hr-edu": "school",
     "set-store": "storefront", "set-items": "list_alt", "set-suppliers": "handshake", "set-agent": "tune", "set-account": "person",
 }
 
@@ -111,7 +111,7 @@ def _panel_body(active: str, current_id: str):
         _panel(active, current_id)
 
 
-COMM = (("hr-band", "공지·채팅"), ("hr-swap", "근무 신청 승인"))   # 매장 소통: 맨 위에 따로
+COMM = (("hr-band", "채팅·공지"), ("hr-swap", "근무 신청 승인"))   # 매장 소통: 맨 위에 따로
 
 
 def _section(title: str):
@@ -124,14 +124,15 @@ def _flat(current_id: str):
     cur_hub = (hub_of(current_id) or (current_id, ""))[0]
     try:
         waiting = len(store_db.requests(store_db.PENDING))
+        unread = len(store_db.unread(store_db.ADMIN))
     except Exception:          # 저장소를 못 열면 숫자 없이
-        waiting = 0
+        waiting = unread = 0
     for leaf in rail_by_id("home").majors[0].mids[0].leaves:      # 오늘 현황 · 일일 마감 리포트 · 운영 달력
         _leaf_button(leaf, cur_hub, "nav")
     _leaf_button(get_leaf("agent"), cur_hub, "nav")
     _section("매장 소통")
     for lid, title in COMM:
-        n = waiting if lid == "hr-swap" else 0
+        n = waiting if lid == "hr-swap" else unread
         _leaf_button(get_leaf(lid), current_id, "comm", label=f"{title}  :blue[**{n}**]" if n else title)
     favs = [get_leaf(i) for i in ss.favorites if has_leaf(i)]
     if favs:

@@ -36,7 +36,34 @@ CREATE TABLE IF NOT EXISTS chat (
 CREATE TABLE IF NOT EXISTS guide_answers (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, at TEXT NOT NULL,
     qid TEXT NOT NULL, mode TEXT NOT NULL, correct INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS chat_read (room TEXT NOT NULL, side TEXT NOT NULL, last_id INTEGER NOT NULL, PRIMARY KEY (room, side));
+CREATE TABLE IF NOT EXISTS assignments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, cids TEXT NOT NULL, solved TEXT NOT NULL DEFAULT '{}', reason TEXT NOT NULL,
+    created_at TEXT NOT NULL, done_at TEXT);
+CREATE TABLE IF NOT EXISTS agent_tasks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT NOT NULL UNIQUE, state TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS agent_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, goal TEXT NOT NULL, step TEXT NOT NULL, body TEXT NOT NULL);
 """
+STAFF, ADMIN = "staff", "admin"      # 채팅을 쓴 쪽
+MANAGER = "수원점 관리자"             # 직원에게 보이는 관리자 이름 (누가 로그인했든 매장 이름으로 보낸다)
+
+
+def _migrate(con: sqlite3.Connection) -> None:
+    """채팅을 매장 전체 방 하나에서 직원별 1:1 방으로 나눈다. 예전 줄은 누구와 나눈 말인지 찾아 그 방에 넣는다."""
+    have = {r["name"] for r in con.execute("PRAGMA table_info(chat)")}
+    if {"room", "side", "demo"} <= have:
+        return
+    with con:
+        for col, kind in (("room", "TEXT"), ("side", "TEXT"), ("demo", "INTEGER NOT NULL DEFAULT 0")):
+            if col not in have:
+                con.execute(f"ALTER TABLE chat ADD COLUMN {col} {kind}")
+        room = None
+        for r in con.execute("SELECT id, name, body, kind FROM chat WHERE room IS NULL ORDER BY id").fetchall():
+            admin = r["kind"] == "decision" or "관리자" in r["name"] or r["name"] == "데모 사용자"
+            room = (r["body"].split("님 ")[0] if r["kind"] == "decision" else room) if admin else r["name"]
+            con.execute("UPDATE chat SET room = ?, side = ?, name = ? WHERE id = ?",
+                        (room or "", ADMIN if admin else STAFF, MANAGER if admin else r["name"], r["id"]))
 
 
 def path() -> Path:
@@ -49,6 +76,7 @@ def _connect() -> sqlite3.Connection:
     con = sqlite3.connect(p, timeout=10)
     con.row_factory = sqlite3.Row
     con.executescript(SCHEMA)
+    _migrate(con)
     return con
 
 
@@ -65,6 +93,12 @@ def _execute(sql: str, args: tuple = ()) -> int:
 
 def _now() -> str:
     return datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+
+
+def version() -> tuple:
+    """저장소가 바뀌었는지 알아보는 값 (파일 수정 시각)."""
+    p = path()
+    return (str(p), p.stat().st_mtime_ns) if p.exists() else (str(p), 0)
 
 
 # ---------------- 직원 접속 번호 ----------------
@@ -127,7 +161,8 @@ def decide(request_id: int, approve: bool, by: str, agent_action: str = "", subs
     if ok:
         r = _query("SELECT name, day, kind FROM requests WHERE id = ?", (request_id,))[0]
         d = date.fromisoformat(r["day"])
-        post(by, f"{r['name']}님 {d:%m/%d} {r['kind']} 신청을 {'승인' if approve else '반려'}했어요" + (f" · 대신 {substitute}님" if approve and substitute else ""), kind="decision")
+        post(MANAGER, f"{r['name']}님 {d:%m/%d} {r['kind']} 신청을 {'승인' if approve else '반려'}했어요" + (f" · 대신 {substitute}님" if approve and substitute else ""),
+             kind="decision", room=r["name"], side=ADMIN)
     return ok
 
 
@@ -232,13 +267,95 @@ def delete_notice(notice_id: int) -> bool:
     return _execute("DELETE FROM notices WHERE id = ?", (notice_id,)) == 1
 
 
-def post(name: str, body: str, kind: str = "msg") -> bool:
-    """채팅 한 줄. kind: msg(사람이 쓴 말) · request(근무 신청 알림) · decision(승인·반려 알림) · notice(공지 알림)."""
+def post(name: str, body: str, kind: str = "msg", room: str | None = None, side: str = STAFF, demo: bool = False) -> int:
+    """채팅 한 줄을 넣고 번호를 돌려준다 (빈 글이면 0). room = 대화 상대 직원 이름, 비우면 쓴 사람의 방.
+    kind: msg(사람이 쓴 말) · request(근무 신청) · decision(승인·반려) · ask(ORDO 가 근무 가능 여부를 묻는 말)."""
     if not body.strip():
-        return False
-    return _execute("INSERT INTO chat(name, body, kind, created_at) VALUES (?, ?, ?, ?)", (name, body.strip(), kind, _now())) == 1
+        return 0
+    with closing(_connect()) as con, con:
+        mid = int(con.execute("INSERT INTO chat(name, body, kind, created_at, room, side, demo) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                              (name, body.strip(), kind, _now(), room or name, side, int(demo))).lastrowid)
+        con.execute("INSERT OR REPLACE INTO chat_read(room, side, last_id) VALUES (?, ?, ?)", (room or name, side, mid))   # 쓴 쪽은 여기까지 읽었다
+    return mid
 
 
-def chat(limit: int = 80) -> list[dict]:
-    """오래된 것부터 (화면에서 아래가 최신)."""
-    return list(reversed(_query("SELECT * FROM chat WHERE kind != 'notice' ORDER BY id DESC LIMIT ?", (limit,))))   # 공지는 게시판(소식)에만
+def chat(limit: int = 80, room: str | None = None) -> list[dict]:
+    """오래된 것부터 (화면에서 아래가 최신). room 을 주면 그 직원과의 대화만."""
+    cond, args = ("AND room = ?", (room,)) if room else ("", ())
+    return list(reversed(_query(f"SELECT * FROM chat WHERE kind != 'notice' {cond} ORDER BY id DESC LIMIT ?", (*args, limit))))
+
+
+def rooms() -> list[dict]:
+    """직원별 방: 마지막 글과 관리자가 아직 안 읽은 수. 최근 대화가 위."""
+    return _query("""SELECT c.room, c.body, c.kind, c.side, c.created_at, c.id AS last_id, c.demo,
+        (SELECT COUNT(*) FROM chat x WHERE x.room = c.room AND x.side = 'staff'
+           AND x.id > COALESCE((SELECT last_id FROM chat_read r WHERE r.room = c.room AND r.side = 'admin'), 0)) AS unread
+        FROM chat c WHERE c.id IN (SELECT MAX(id) FROM chat WHERE kind != 'notice' AND room != '' GROUP BY room) ORDER BY c.id DESC""")
+
+
+def mark_read(room: str, side: str) -> None:
+    _execute("INSERT OR REPLACE INTO chat_read(room, side, last_id) SELECT ?, ?, COALESCE(MAX(id), 0) FROM chat WHERE room = ?", (room, side, room))
+
+
+def unread(side: str, room: str | None = None) -> list[dict]:
+    """side 가 아직 안 읽은 상대편 글 (오래된 것부터)."""
+    cond, args = ("AND c.room = ?", (room,)) if room else ("", ())
+    return _query(f"""SELECT c.* FROM chat c WHERE c.side != ? AND c.kind != 'notice' {cond}
+        AND c.id > COALESCE((SELECT last_id FROM chat_read r WHERE r.room = c.room AND r.side = ?), 0) ORDER BY c.id""", (side, *args, side))
+
+
+def delete_demo_chat() -> int:
+    """시연용으로 넣은 대화만 지운다."""
+    return _execute("DELETE FROM chat WHERE demo = 1 OR room IN (SELECT DISTINCT room FROM chat WHERE demo = 1)")
+
+
+# ---------------- ORDO 에이전트: 맞춤 복습 · 진행 중인 일 · 기록 ----------------
+def assign(name: str, cids: list[str], reason: str) -> int:
+    with closing(_connect()) as con, con:
+        return int(con.execute("INSERT INTO assignments(name, cids, reason, created_at) VALUES (?, ?, ?, ?)",
+                               (name, json.dumps(cids), reason, _now())).lastrowid)
+
+
+def assignments(name: str | None = None, open_only: bool = False) -> list[dict]:
+    rows = _query("SELECT * FROM assignments ORDER BY id DESC")
+    for r in rows:
+        r["cids"], r["solved"] = json.loads(r["cids"]), json.loads(r["solved"])
+    return [r for r in rows if (name is None or r["name"] == name) and not (open_only and r["done_at"])]
+
+
+def solve_assignment(aid: int, cid: str, correct: bool) -> None:
+    row = next((r for r in assignments() if r["id"] == aid), None)
+    if row is None or cid not in row["cids"]:
+        return
+    row["solved"].setdefault(cid, bool(correct))
+    done = _now() if set(row["cids"]) <= set(row["solved"]) else None
+    _execute("UPDATE assignments SET solved = ?, done_at = ? WHERE id = ?", (json.dumps(row["solved"]), done, aid))
+
+
+def answers(name: str) -> list[dict]:
+    """그 직원이 푼 기록 (오래된 것부터)."""
+    return _query("SELECT at, qid, mode, correct FROM guide_answers WHERE name = ? ORDER BY id", (name,))
+
+
+def save_task(key: str, state: str, data: dict) -> None:
+    _execute("INSERT INTO agent_tasks(key, state, data, updated_at) VALUES (?, ?, ?, ?) "
+             "ON CONFLICT(key) DO UPDATE SET state = excluded.state, data = excluded.data, updated_at = excluded.updated_at",
+             (key, state, json.dumps(data, ensure_ascii=False), _now()))
+
+
+def tasks(state: str | None = None) -> list[dict]:
+    rows = _query("SELECT * FROM agent_tasks" + (" WHERE state = ?" if state else "") + " ORDER BY id", (state,) if state else ())
+    for r in rows:
+        r["data"] = json.loads(r["data"])
+    return rows
+
+
+def log(goal: str, step: str, body: str) -> None:
+    """에이전트가 한 일. 바로 앞 기록과 같은 말이면 다시 적지 않는다."""
+    last = _query("SELECT body FROM agent_log WHERE goal = ? ORDER BY id DESC LIMIT 1", (goal,))
+    if not last or last[0]["body"] != body:
+        _execute("INSERT INTO agent_log(at, goal, step, body) VALUES (?, ?, ?, ?)", (_now(), goal, step, body))
+
+
+def logs(limit: int = 40) -> list[dict]:
+    return _query("SELECT * FROM agent_log ORDER BY id DESC LIMIT ?", (limit,))

@@ -2,19 +2,21 @@
 
 위: 지표 4칸(매출 · 객수 · 인건비율 · 이상징후, 각각 비교값과 최근 추이)
 아래 왼쪽: 오늘 할 일 목록(긴급 발주 → 근무 신청 → 지금 발주 → 입고 → 이상징후), 줄마다 처리할 화면으로 가는 버튼
-아래 오른쪽: 이번 주 7일(날마다 발주·입고 건수, 휴무)과 에이전트 대화
+아래 오른쪽: 이번 주 7일(날마다 발주·입고 건수, 휴무)과 에이전트가 준비한 일
 """
 from dataclasses import dataclass
 from datetime import date, timedelta
+from html import escape
 
 import streamlit as st
 
+import agent_run
 import labor_data
+import notify
+import ops_agent as oa
 import sales_data as sd
 import store_db
 import style
-from agent_context import build_context
-from agent_panel import render_chat
 from calendar_data import ORDER_STATUSES
 from insights import build_alerts
 from menu import Leaf
@@ -202,10 +204,32 @@ def _week_panel(days: list[dict], forecast: bool = False):
 
 
 def _agent_panel():
+    """에이전트가 준비해 둔 일: 승인만 하면 되는 것부터 세 개."""
+    todo = [p for p in agent_run.plans() if p.action]
     with st.container(key="panel-agent", border=False):
         with st.container(horizontal=True, vertical_alignment="center", key="head-agent"):
-            st.html('<h4>에이전트에게 묻기</h4>', width="content")
-        render_chat(build_context(), height=120, title=False, box="chatbox-home")
+            st.html(f'<h4>ORDO가 준비한 일<span class="head-count">{len(todo)}건</span></h4>', width="content")
+            st.space("stretch")
+            st.button("모두 보기 ›", key="home_agent", type="tertiary", on_click=_open, args=("agent",))
+        if not todo:
+            st.caption("지금 결정할 일이 없어요.")
+        for i, p in enumerate(todo[:3]):
+            with st.container(horizontal=True, vertical_alignment="center", key=f"hplan-{i}"):
+                st.html(f'<div class="plan {"hot" if p.urgent else ""}"><span class="mi">{oa.ICONS[p.goal]}</span><div><div class="pt">{escape(p.title)}</div><div class="pw">{escape(p.why)}</div></div></div>', width="stretch")
+                st.button(p.action, key=f"home_ok_{i}", type="primary" if i == 0 else "secondary", on_click=agent_run.approve, args=(p.key,))
+
+
+def _chat_strip():
+    """안 읽은 채팅이 있으면 첫 화면 맨 위에 알려 준다."""
+    rows = notify.waiting()
+    if not rows:
+        return
+    st.session_state.home_seen = rows[0]["id"]
+    with st.container(key="brief-chat", horizontal=True, vertical_alignment="center"):
+        more = f" 외 {len(rows) - 1}명" if len(rows) > 1 else ""
+        st.html(f'<div class="brief"><span class="mi">forum</span><div><div class="h">{escape(rows[0]["room"])}님{more}에게서 채팅이 왔어요</div>'
+                f'<div class="b">{escape(rows[0]["body"][:70])}</div></div></div>', width="stretch")
+        st.button("답장하러 가기", key="home_chat", type="primary", icon=":material/chat:", on_click=notify.open_room, args=(rows[0]["room"], rows[0]["id"]))
 
 
 @register("home.start")
@@ -217,10 +241,13 @@ def start(leaf: Leaf):
     except Exception:   # 신청 DB 를 못 열어도 첫 화면은 떠야 한다
         waiting = []
 
+    _chat_strip()
     _kpi_row(today, alerts)
     left, right = st.columns([7, 5], gap="small")
     with left:
-        _tasks_panel(task_rows(today, recs, waiting, alerts))
+        done = oa.covered_items(st.session_state.purchase_requests, st.session_state.purchase_orders)     # 이미 청구·발주한 품목은 할 일에서 뺀다
+        listed = {f"{r.item} 재고 긴급" for r in recs}                                                     # 발주 줄에 있는 품목을 이상징후로 또 적지 않는다
+        _tasks_panel(task_rows(today, [r for r in recs if r.item not in done], waiting, [a for a in alerts if a.title not in listed]))
     with right:
         plan = get_plan(recs)
         _week_panel(week_days(today, recs, cal.is_open, plan), bool(plan))

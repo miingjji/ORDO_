@@ -99,6 +99,7 @@ _UNITS = {lf[0]: Leaf(*lf) for lf in (
     ("hr-labor", "매출 대비 인건비율(L%)", "hr.labor_ratio"),
     ("hr-guide", "신입 교육 진도", "hr.guide"),
     ("hr-training", "1:1 교육자료 만들기", "hr.training"),
+    ("hr-exam", "시험지 인쇄", "hr.exam"),
 )}
 
 
@@ -122,7 +123,7 @@ RAILS = (
                  ("home-dashboard", "운영 달력", "home.dashboard")),
         )),
     )),
-    Rail("agent", ":material/forum:", "에이전트", (
+    Rail("agent", ":material/smart_toy:", "에이전트", (
         Major("ORDO 에이전트", "AI Assistant", (
             _mid("에이전트", ("agent", "에이전트 작업공간", "ai.workspace")),
         )),
@@ -164,9 +165,9 @@ RAILS = (
             _mid("근무",
                  _hub("hr-work", "근무 스케줄", ("월간 스케줄표", "hr-schedule"), ("다음 달 배치안", "hr-draft")),
                  ("hr-swap", "휴무·연차·단축 신청", "hr.request"),
-                 ("hr-band", "공지·채팅", "hr.band")),
+                 ("hr-band", "채팅·공지", "hr.band")),
             _mid("인건비", _hub("hr-cost", "적정 인력·인건비", ("일자별 적정 인력", "hr-staffing"), ("인건비율(L%)", "hr-labor"))),
-            _mid("교육", _hub("hr-edu", "교육 자료·진도", ("1:1 교육자료", "hr-training"), ("신입 교육 진도", "hr-guide"))),
+            _mid("교육", _hub("hr-edu", "교육 자료·진도", ("신입 교육 진도", "hr-guide"), ("시험지 인쇄", "hr-exam"), ("1:1 교육자료", "hr-training"))),
         )),
     )),
     Rail("settings", ":material/settings:", "설정", (

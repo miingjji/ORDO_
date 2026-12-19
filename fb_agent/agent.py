@@ -1,8 +1,4 @@
-"""ORDO 에이전트 응답 생성 (Streamlit 비의존).
-
-현재는 앱 데이터(재고 추천, 일정)를 바탕으로 한 규칙 기반 응답입니다.
-LLM을 붙일 때는 answer()만 교체하면 UI는 그대로 쓸 수 있습니다.
-"""
+"""재고·발주·일정 목록 답변 (Streamlit 비의존). 질문 해석과 도구 선택은 assistant.py 가 하고, 여기서는 목록 글만 만든다."""
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -12,11 +8,11 @@ from data import ITEMS
 from reorder import Recommendation, fmt_date
 from unit_info import qty_for
 
-QUICK_QUESTIONS = ["지금 발주해야 할 품목은?", "이번 주 일정 알려줘", "재고 현황 요약", "인력·매출 이슈 있어?"]
+QUICK_QUESTIONS = ["지금 뭐부터 해야 해?", "지난주 매출이 왜 달라졌어?", "짜사이 언제 떨어져?", "이번 주 인원 부족한 날 있어?"]
 _TOPIC_BASE = {
     "발주 추천": ["지금 발주해야 할 품목은?", "재고 현황 요약", "발주 입고 일정 알려줘"],
     "리드타임 조회": ["거래처 리드타임 알려줘", "{item} 리드타임은?", "다음 입고 일정 알려줘"],
-    "스케줄 조정 문의": ["오늘 근무 인원은?", "인력 부족한 시간대 있어?", "근무 교대는 어떻게 해?"],
+    "스케줄 조정 문의": ["내일 누가 출근해?", "이번 주 인원 부족한 날 있어?", "대기 중인 신청 있어?"],
 }
 MAX_LIST = 8     # 답변에 나열하는 품목 수 (품목이 수백 개여도 읽히도록)
 
@@ -30,8 +26,8 @@ def topic_questions(items: dict) -> dict:
 TOPIC_QUESTIONS = topic_questions(ITEMS)
 STATUS_LABEL = {"URGENT": "긴급", "ORDER_NOW": "지금 발주", "ORDER_SOON": "곧 발주", "OK": "양호", "NO_USAGE": "소비 없음", "NO_DATA": "데이터 없음"}
 
-GREETING = ("안녕하세요, ORDO 에이전트입니다. 재고·발주와 매장 일정에 대해 물어보세요.\n\n"
-            "아래 추천 질문을 눌러 보셔도 좋아요.")
+GREETING = ("재고, 매출, 메뉴, 근무, 교육, 매뉴얼까지 매장 자료에서 찾아 답해요. "
+            "숫자는 실제 자료로 계산하고, 무엇을 확인했는지 함께 적어요.")
 
 
 @dataclass

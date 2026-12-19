@@ -1,6 +1,7 @@
 """매뉴얼 기반 1:1 교육자료 에이전트 (Streamlit 비의존).
 
-관리자가 "김OO 알바생, 서버인데 스탠바이 때 짜사이 위치를 자주 틀려. 보완 교육자료 만들어 줘"처럼 요청하면
+화면에서는 역할·부족한 부분(매뉴얼 쪽)을 고르고 추가 내용을 적는다(plan_topics). 글로만 요청해도 된다(plan):
+"김OO 알바생, 서버인데 스탠바이 때 짜사이 위치를 자주 틀려. 보완 교육자료 만들어 줘"처럼 요청하면
 1) 요청을 읽어 대상·역할·부족한 점을 뽑고  2) 그 역할에 해당하는 매뉴얼 쪽에서 관련 부분을 찾은 뒤(RAG)
 3) 에이전트가 행동을 고른다 — 되묻기 / 매뉴얼에 없어 거절 / 형식(멘트 연습·체크리스트·퀴즈)을 골라 생성.
 4) 생성은 LLM(OpenRouter 경유, 기본 Claude)이 찾은 매뉴얼 조각만 근거로 하고, 모든 항목에 근거 조각 id 를 붙인다(없는 id 는 버린다).
@@ -113,6 +114,60 @@ def parse_manual(text: str) -> list[Chunk]:
 @lru_cache(maxsize=1)
 def manual_chunks() -> tuple[Chunk, ...]:
     return tuple(parse_manual(MANUAL_PATH.read_text(encoding="utf-8"))) if MANUAL_PATH.exists() else ()
+
+
+# ---------------- 고를 수 있는 업무·항목 ----------------
+_AREAS = (   # 제목에 들어 있는 말 → 화면의 업무 이름. 위에서부터 먼저 맞는 규칙
+    ("STEP 1", "안내"), ("STEP 2", "주문"), ("STEP 3", "메뉴 제공"), ("라웨이황", "BAR"), ("BAR", "BAR"),
+    ("STEP 4", "중간 서비스"), ("STEP 5", "결제"), ("결제 방법", "결제"),
+    ("안내 컨트롤러", "대기·예약"), ("안내컨트롤러", "대기·예약"), ("예약", "대기·예약"), ("SPG", "전화·기타"),
+    ("클리닝 /", "클리닝"), ("불만 고객", "불만·비상 응대"), ("마음가짐", "불만·비상 응대"), ("기타 고객", "불만·비상 응대"),
+    ("월별 교육자료", "월별 교육"),
+)
+_OVERVIEW = ("5 Steps", "(목록)", "SPG역할별")      # 개요·목록 쪽은 고르는 항목에서 뺀다 (검색에는 그대로 쓴다)
+_LABELS = {  # 제목에서 번호만 떼면 뜻이 모자라는 쪽
+    "고객 착석)": "스탠바이 (고객 착석)", "(1) 기본)": "유니폼 기본", "(2) 두발)": "두발 기준", "(3) 얼굴": "얼굴·손·명찰 기준",
+    "STEP 1. 안내 / SPG 업무": "SPG 업무 전체", "# 제공 시간 확인": "메뉴 제공 시간 확인",
+    "1-1. MOT": "MOT (1)", "1-2. MOT": "MOT (2)", "1-1. 불만 고객의 정의": "불만 고객의 정의", "1-2. 불만 고객의 정의": "불만 고객 관리의 중요성",
+    "(1) 장애인": "장애인·노약자·어린이·음주 고객", "(4) 부상자": "부상자·화재", "(6) 정전": "정전·천정 누수",
+    "(①~②)": "전문가형·우유부단한 고객", "(③~⑤)": "빈정거림·반복·흥분한 고객", "(⑥~⑧)": "호의적·뽐내는·과장하는 고객",
+    "(⑨~⑪)": "무리한 요구·말 많은·소리 지르는 고객", "(⑫~⑭)": "과묵한·깐깐한·성급한 고객",
+    "집기 제공 (1)": "메뉴별 소스·집기 (1)", "집기 제공 (2)": "메뉴별 소스·집기 (2)",
+    "근무수칙 (1)": "근무수칙 (1~6)", "근무수칙 (7)": "근무수칙 (7~8)",
+}
+
+
+def topic_area(title: str) -> str:
+    return next((a for k, a in _AREAS if k in title), "서비스 태도")
+
+
+def topic_label(title: str) -> str:
+    """매뉴얼 제목에서 장·번호를 뗀 짧은 이름 ('… / 3. 시팅 멘트' → '시팅 멘트')."""
+    for k, v in _LABELS.items():
+        if k in title:
+            return v
+    t = title.split(" / ", 1)[-1] if " / " in title else title.split("— ")[-1]
+    t = re.sub(r"^.*업무 — ", "", t)
+    t = re.sub(r"(?:^|(?<=[\s(,]))(?:\d+(?:[-~]\d+)?[.)]|#)\s*", "", t)
+    t = re.sub(r"(?:이미지 메이킹|태도)_", "", t)
+    t = t.replace("_시즌메뉴", " · 시즌")
+    if not re.match(r"\d+월", t):
+        t = t.split(" — ")[-1]      # '테이블 정리 — 버싱' → '버싱'
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def topics(role: str | None) -> dict[str, list[Chunk]]:
+    """역할에서 고를 수 있는 항목 {업무: [매뉴얼 조각]}. 그 역할의 업무가 먼저, 공통 업무가 뒤. role=None 이면 공통만."""
+    own: dict[str, list[Chunk]] = {}
+    common: dict[str, list[Chunk]] = {}
+    for c in manual_chunks():
+        if any(s in c.title for s in _OVERVIEW):
+            continue
+        if role and role in c.roles:
+            own.setdefault(topic_area(c.title), []).append(c)
+        elif COMMON in c.roles:
+            common.setdefault(topic_area(c.title), []).append(c)
+    return own | common
 
 
 # ---------------- 검색 (글자 2개 조각 BM25) ----------------
@@ -241,6 +296,8 @@ class Plan:
     next_shift: date | None = None
     hits: list = field(default_factory=list)     # [(Chunk, score, coverage)]
     notes: list[str] = field(default_factory=list)
+    note: str = ""                               # 관리자가 추가로 적은 내용 (자료에 그대로 싣는다)
+    note_sent: str = ""                          # 이름을 가린 꼴 — LLM 에는 이것만 보낸다
 
     @property
     def chunks(self) -> list[Chunk]:
@@ -304,6 +361,14 @@ def plan(request: str, *, roster: list[str] | None = None, staff: dict[str, Staf
             p.hits = index.search(query, {p.role})
 
     p.fmt, p.fmt_reason = choose_format(weak)
+    _rotate_format(p, history)
+    _observe_staff(p, roster, staff)
+    return p
+
+
+def _rotate_format(p: Plan, history: list[dict] | None):
+    """같은 사람·같은 부분으로 이미 만들었으면 형식을 바꾼다."""
+    name = p.name
     ids = {c.id for c in p.chunks[:2]}
     prev = [h for h in (history or []) if name and h.get("name") == name and ids & set(h.get("chunk_ids", []))]
     if prev:
@@ -312,6 +377,10 @@ def plan(request: str, *, roster: list[str] | None = None, staff: dict[str, Staf
             p.fmt = _ROTATE[(_ROTATE.index(last) + 1) % 3]
             p.fmt_reason = f"같은 부분으로 이미 '{last}' 자료를 만든 적이 있어 이번엔 '{p.fmt}'(으)로 바꿨어요."
 
+
+def _observe_staff(p: Plan, roster: list[str] | None, staff: dict[str, StaffInfo] | None):
+    """스케줄에서 본 숙련도·다음 근무일을 붙인다."""
+    name = p.name
     info = (staff or {}).get(name) if name else None
     if name and roster and name not in roster:
         p.notes.append(f"'{name}'은(는) 홀 스케줄 명단에 없어요. 이름을 확인해 주세요 (자료는 만들어요).")
@@ -325,6 +394,65 @@ def plan(request: str, *, roster: list[str] | None = None, staff: dict[str, Staf
             p.notes.append(f"다음 근무일 {info.next_shift:%m/%d} → 그날 근무 시작 전 교육으로 날짜를 넣었어요.")
         elif info.last_day:
             p.notes.append(f"스케줄 자료가 {info.last_day:%Y-%m-%d}까지라 다음 근무일은 몰라요.")
+
+
+ISSUES = {   # 화면에서 고르는 '어떻게 부족한가' → 자료 형식
+    "멘트·말투가 어색해요": "멘트 연습",
+    "순서·방법을 틀려요": "체크리스트",
+    "구분·기준을 헷갈려요": "퀴즈",
+}
+
+
+def _redact(text: str, names) -> str:
+    """직원 이름(성을 뺀 이름 포함)을 '대상 직원'으로 바꾼다."""
+    full = {n for n in names if n}
+    for n in sorted(full, key=len, reverse=True):
+        text = text.replace(n, "대상 직원")
+    return text
+
+
+def plan_topics(role: str | None, chunk_ids: list[str], *, issue: str | None = None, note: str = "", name: str | None = None,
+                roster: list[str] | None = None, staff: dict[str, StaffInfo] | None = None,
+                history: list[dict] | None = None, index: Index | None = None) -> Plan:
+    """화면에서 고른 역할·부족한 부분으로 행동을 고른다. 고른 쪽이 첫 근거이고, 추가로 적은 내용은 매뉴얼에서 관련 쪽을 더 찾는다.
+    고른 부분 없이 글만 있으면 글로 검색하고, 매뉴얼에 없으면 만들지 않는다. LLM 을 부르지 않는다."""
+    index = index or manual_index()
+    note = (note or "").strip()
+    picked = [c for c in index.chunks if c.id in set(chunk_ids)][:TOP_K]
+    # 이름은 성을 뺀 꼴로도 적는다. 다른 직원은 온 이름만 가린다(짧은 이름은 보통 낱말과 겹칠 수 있다)
+    sent = _redact(note, [*(roster or []), name or "", name[1:] if name and len(name) >= 3 else ""])
+    labels = ", ".join(topic_label(c.title) for c in picked)
+    p = Plan("generate", name=name or None, role=role, weakness=labels or sent, note=note, note_sent=sent)
+    if issue:
+        p.weakness += f" — {issue}"
+
+    query = content_query(sent.replace("대상 직원", " "))
+    found = index.search(query, {role or COMMON}) if len(_grams(query)) >= 2 else []
+    good = [h for h in found if h[2] >= MIN_COVERAGE]
+    if picked:
+        ids = {c.id for c in picked}
+        extra = [h for h in good if h[0].id not in ids][:min(2, TOP_K - len(picked))]
+        p.hits = [(c, 0.0, 1.0) for c in picked] + extra
+        if extra:
+            p.notes.append("추가로 적은 내용으로 매뉴얼을 더 찾아 " + ", ".join(f"'{topic_label(h[0].title)}'" for h in extra) + "도 근거에 넣었어요.")
+        elif note and not good:
+            p.notes.append("추가로 적은 내용은 매뉴얼에서 관련 쪽을 찾지 못했어요. 자료에는 관리자가 적은 글로만 실려요.")
+    elif len(_grams(query)) < 2:
+        p.action, p.message = "ask", "부족한 부분을 하나 이상 고르거나, 어떤 업무가 부족한지 적어 주세요."
+        return p
+    elif not found or max(h[2] for h in found[:3]) < MIN_COVERAGE:
+        p.hits = found
+        p.action, p.message = "refuse", NOT_IN_MANUAL
+        return p
+    else:
+        p.hits = found
+
+    if issue:
+        p.fmt, p.fmt_reason = ISSUES[issue], f"'{issue}'를 골라 {ISSUES[issue]} 형식으로 만들어요."
+    else:
+        p.fmt, p.fmt_reason = choose_format(f"{labels} {note}")
+        _rotate_format(p, history)
+    _observe_staff(p, roster, staff)
     return p
 
 
@@ -358,6 +486,7 @@ SYSTEM = """너는 딘타이펑 수원점 홀 아르바이트생에게 줄 1:1 �
 - 고객에게 하는 멘트는 매뉴얼 문구를 그대로 옮긴다.
 - 교육 대상은 '대상 직원'이라고만 부른다.
 - 관리자가 적은 부족한 점을 직접 고치는 내용을 먼저 다룬다. 숙련도가 신입이면 기본 동작부터, 경력이면 실수 포인트 위주로 쓴다.
+- '관리자가 추가로 적은 내용'은 자료에 따로 그대로 실린다. 무엇을 강조할지 정할 때만 쓰고, 발췌에 없는 사실을 거기서 가져와 항목으로 만들지 않는다.
 - 분량은 한 장: goals 3개, key_points 3~6개, practice 3~6개, quiz 3개, coach_tip 은 교육하는 관리자에게 주는 한두 문장.
 - practice 는 지정된 주 형식에 맞춘다: 멘트 연습이면 situation=고객 상황, text=따라 말할 멘트 / 체크리스트면 situation=업무 단계, text=확인할 행동 / 퀴즈면 situation=문제 유형, text=짧은 문답.
 - 현장에서 바로 읽히게 짧은 문장으로, 지시형('~한다')으로 쓴다."""
@@ -366,12 +495,25 @@ SYSTEM = """너는 딘타이펑 수원점 홀 아르바이트생에게 줄 1:1 �
 def build_prompt(p: Plan) -> str:
     excerpts = "\n".join(f'<발췌 id="{c.id}" 쪽="{c.page}" 제목="{c.title}">\n{c.text}\n</발췌>' for c in p.chunks)
     weak = p.weakness.replace(p.name, "대상 직원") if p.name else p.weakness
-    return (f"역할: {p.role or '역할 공통'}\n숙련도: {p.level}\n관리자가 적은 부족한 점: {weak}\n"
+    added = f"관리자가 추가로 적은 내용: {p.note_sent}\n" if p.note_sent else ""
+    return (f"역할: {p.role or '역할 공통'}\n숙련도: {p.level}\n관리자가 적은 부족한 점: {weak}\n{added}"
             f"주 형식: {p.fmt} ({FORMATS[p.fmt]})\n\n<매뉴얼_발췌>\n{excerpts}\n</매뉴얼_발췌>")
 
 
 class GenerationError(Exception):
     pass
+
+
+def _tidy(v):
+    """모델이 문장 앞뒤에 붙인 찌꺼기(인용·목록 기호, 'type: checklist' 같은 형식 이름)를 뗀다. 문장 내용은 건드리지 않는다."""
+    if isinstance(v, dict):
+        return {k: _tidy(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_tidy(x) for x in v]
+    if isinstance(v, str):
+        v = re.sub(r"^\s*(?:[>*•-]\s+)+", "", v)
+        return re.sub(r"\s*\b(?:type|source|format)\s*:\s*[\w-]+\s*$", "", v, flags=re.I).strip()
+    return v
 
 
 def validate(data: dict, chunks: list[Chunk]) -> tuple[dict, int]:
@@ -380,9 +522,9 @@ def validate(data: dict, chunks: list[Chunk]) -> tuple[dict, int]:
         raise GenerationError("LLM 이 찾은 매뉴얼 부분이 요청한 내용을 다루지 않는다고 판단했어요. 매뉴얼에 있는 업무 이름으로 다시 적어 주세요.")
     ok = {c.id for c in chunks}
     dropped = 0
-    out = dict(data)
+    out = _tidy(data)
     for key in ("key_points", "practice", "quiz"):
-        keep = [it for it in data.get(key, []) if str(it.get("source", "")).strip() in ok]
+        keep = [it for it in out.get(key, []) if str(it.get("source", "")).strip() in ok]
         dropped += len(data.get(key, [])) - len(keep)
         out[key] = keep
     if not out["key_points"]:
@@ -444,6 +586,11 @@ def excerpt_material(p: Plan) -> dict:
             "excerpts": [{"source": c.id, "title": c.title, "text": c.text} for c in p.chunks]}
 
 
+def strip_ids(text: str) -> str:
+    """모델이 문장 안에 적은 조각 번호 '(S004)'를 지운다. 출처는 쪽번호로 따로 붙는다."""
+    return re.sub(r" ?[(\[]S\d{3}(?:, ?S\d{3})*[)\]]", "", text)
+
+
 def to_markdown(m: dict, p: Plan, target: str | None = None) -> str:
     """화면·인쇄·내려받기용. 근거 id 를 쪽번호로 바꿔 보여 준다."""
     ref = {c.id: c.page for c in p.chunks}
@@ -451,7 +598,7 @@ def to_markdown(m: dict, p: Plan, target: str | None = None) -> str:
     def src(it):
         return f" _({ref.get(str(it.get('source', '')).strip(), '?')})_"
 
-    who = target or p.name or "대상 직원"
+    who = target or p.name or "____________"
     when = f"{p.next_shift:%Y-%m-%d} 근무 시작 전" if p.next_shift else "____년 __월 __일"
     L = [f"# {m['title']}", "", f"**대상** {who} · **역할** {p.role or '공통'} · **교육일** {when} · **형식** {p.fmt or '원문 발췌'}", ""]
     if m.get("goals"):
@@ -460,6 +607,8 @@ def to_markdown(m: dict, p: Plan, target: str | None = None) -> str:
         L += ["## 매뉴얼 핵심"] + [f"- {it['text']}{src(it)}" for it in m["key_points"]] + [""]
     if m.get("practice"):
         L += [f"## {p.fmt}"] + [f"- [ ] **{it['situation']}** — {it['text']}{src(it)}" for it in m["practice"]] + [""]
+    if p.note:
+        L += ["## 관리자 추가 내용", "  \n".join(p.note.splitlines()), ""]
     if m.get("quiz"):
         L += ["## 확인 퀴즈"] + [f"{i}. {q['question']}{src(q)}" for i, q in enumerate(m["quiz"], 1)] + [""]
     for e in m.get("excerpts", []):
@@ -469,7 +618,7 @@ def to_markdown(m: dict, p: Plan, target: str | None = None) -> str:
     if m.get("quiz"):
         L += ["---", "**정답**"] + [f"{i}. {q['answer']}" for i, q in enumerate(m["quiz"], 1)] + [""]
     L += ["---", "교육자 ____________ (서명)　　교육 대상 ____________ (서명)　　날짜 ____________"]
-    return "\n".join(L)
+    return strip_ids("\n".join(L))
 
 
 # ---------------- 스케줄에서 관찰 ----------------

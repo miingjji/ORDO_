@@ -65,6 +65,7 @@ def _staff_form():
         name = st.text_input("이름", key="staff_login_name")
         pin = st.text_input("접속 번호", type="password", key="staff_login_pin")
         if st.form_submit_button("로그인", type="primary", width="stretch"):
+            accounts.ensure_demo_pin()
             person = accounts.find_staff(name)
             if person and store_db.check_pin(person["name"], pin):
                 st.session_state.user = {**person, "email": "", "role": "staff"}

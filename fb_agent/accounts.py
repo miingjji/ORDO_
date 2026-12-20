@@ -13,14 +13,30 @@ STAFF_RANKS = ("PT", "PT리더", "사원")
 
 def demo_staff() -> str:
     """시연용 직원 이름 (환경변수 또는 secrets 의 DEMO_STAFF). 실제 직원 이름 대신 시연자 본인 이름으로 로그인할 때 쓴다."""
-    name = os.environ.get("DEMO_STAFF", "")
-    if not name:
+    return _setting("DEMO_STAFF")
+
+
+def _setting(key: str) -> str:
+    value = os.environ.get(key, "")
+    if not value:
         try:
             import streamlit as st
-            name = str(st.secrets.get("DEMO_STAFF", ""))
+            value = str(st.secrets.get(key, ""))
         except Exception:      # secrets 파일 없음
-            name = ""
-    return name.strip()
+            value = ""
+    return value.strip()
+
+
+def ensure_demo_pin() -> None:
+    """시연용 직원의 접속 번호(DEMO_PIN)를 준비한다. 배포 앱은 다시 시작하면 DB 가 비어 발급한 번호도 사라지기 때문이다.
+    관리자가 이미 발급한 번호가 있으면 그대로 둔다."""
+    import store_db
+    name, pin = demo_staff(), _setting("DEMO_PIN")
+    if name and pin and name not in store_db.names_with_pin():
+        try:
+            store_db.set_pin(name, pin)
+        except ValueError:     # 숫자 4~8자리가 아니면 쓰지 않는다
+            pass
 
 
 def staff_roster() -> list[dict]:

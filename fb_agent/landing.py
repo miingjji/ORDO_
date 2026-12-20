@@ -1,9 +1,11 @@
-"""로그인 전 첫 화면: ORDO 소개 홈페이지 (위 메뉴바 · 소개 + 로그인 상자 · 세 가지 판단 · 세 모듈 · 데이터 · 바닥글).
+"""로그인 전 첫 화면. 관리자용 render() = ORDO 소개 홈페이지, 직원용 render_staff() = 휴대폰 앱 모양의 로그인 화면.
+소개 홈페이지 구성: 위 메뉴바 · 소개 + 로그인 상자 · 세 가지 판단 · 세 모듈 · 데이터 · 바닥글.
 문구는 기말 제안서(ORDO, 2026-12-03)에서 가져오고, 숫자는 모두 실제 데이터에서 센다."""
 from base64 import b64encode
 
 import streamlit as st
 
+import guide_art
 from config import ASSETS
 
 
@@ -110,6 +112,24 @@ FOOT = """
   <span>Business Agent Design 기말 프로젝트 · 수원점 실제 데이터로 동작합니다</span>
   <a href="#login">로그인</a>
 </div></footer>"""
+
+
+STAFF_ROWS = [
+    ('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>', "내 스케줄", "이번 주 출근 시간과 쉬는 날"),
+    ('<path d="M14 4l6 6L9 21H3v-6z"/>', "근무 신청", "휴무 · 연차 · 단축 신청과 처리 상태"),
+    ('<path d="M12 6c-2-1.5-5-2-8.5-2v14c3.5 0 6.5.5 8.5 2 2-1.5 5-2 8.5-2V4c-3.5 0-6.5.5-8.5 2zM12 6v14"/>', "교육", "매뉴얼 카드로 배우고 문제 풀기"),
+]
+
+
+def render_staff(login_form, to_admin):
+    """아르바이트·사원용: 휴대폰 한 장 폭, 인사 카드 → 이름·접속 번호 → 앱에서 하는 일. 매장 소개·매출 이야기는 넣지 않는다."""
+    with st.container(key="staff-start"):
+        st.html(f'<div class="ss-hero"><span>ORDO 직원 앱</span><h1>오늘도<br>잘 부탁드려요</h1><img alt="" src="{guide_art.figure("work")}"></div>')
+        with st.container(key="login-box"):
+            login_form()
+        rows = "".join(f'<li><i>{_icon(icon)}</i><div><b>{name}</b><span>{what}</span></div></li>' for icon, name, what in STAFF_ROWS)
+        st.html(f'<ul class="ss-list">{rows}</ul>')
+        to_admin()
 
 
 def render(login_box):

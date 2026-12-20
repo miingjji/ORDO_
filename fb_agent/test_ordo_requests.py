@@ -4,6 +4,7 @@ import os
 import tempfile
 import unittest
 from datetime import date, timedelta
+from unittest import mock
 
 from streamlit.testing.v1 import AppTest
 
@@ -68,11 +69,26 @@ ADMIN = ("import streamlit as st\nfrom state import init_state\ninit_state()\nim
 @unittest.skipUnless(labor_data.available(), "스케줄 정제 파일 없음")
 class AppFlowTest(TempDB):
     def _login_staff(self, name, pin):
-        at = AppTest.from_file(APP, default_timeout=120).run()
+        at = AppTest.from_file(APP, default_timeout=120)
+        at.query_params["who"] = "staff"
+        at.run()
         at.text_input(key="staff_login_name").input(name)
         at.text_input(key="staff_login_pin").input(pin)
-        next(b for b in at.button if b.label == "직원 로그인").click()
+        next(b for b in at.button if b.label == "로그인").click()
         return at.run()
+
+    def test_시작_화면은_관리자와_직원이_다르다(self):
+        keys = lambda at: {t.key for t in at.text_input}
+        at = AppTest.from_file(APP, default_timeout=120).run()         # 컴퓨터로 열면 관리자
+        self.assertNotIn("staff_login_pin", keys(at))
+        at.button(key="to_staff").click().run()
+        self.assertFalse(at.exception)
+        self.assertEqual(keys(at), {"staff_login_name", "staff_login_pin"})
+        at.button(key="to_admin").click().run()
+        self.assertNotIn("staff_login_pin", keys(at))
+        with mock.patch("viewport.ua_mobile", return_value=True), mock.patch("auth_ui.ua_mobile", return_value=True):
+            phone = AppTest.from_file(APP, default_timeout=120).run()  # 휴대폰으로 열면 직원
+        self.assertIn("staff_login_pin", keys(phone))
 
     def test_틀린_번호는_못_들어온다(self):
         name = accounts.staff_roster()[0]["name"]

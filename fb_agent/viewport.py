@@ -55,7 +55,7 @@ def _dims():
         return None
 
 
-def _ua_mobile() -> bool:
+def ua_mobile() -> bool:
     try:
         ua = st.context.headers.get("User-Agent", "")
     except Exception:
@@ -68,7 +68,7 @@ def viewport() -> tuple[int, int]:
     d = _dims()
     if d:
         return d
-    return (390, 358) if _ua_mobile() else (DEFAULT_VIEWPORT, DEFAULT_CONTENT)
+    return (390, 358) if ua_mobile() else (DEFAULT_VIEWPORT, DEFAULT_CONTENT)
 
 
 def is_mobile() -> bool:

@@ -13,6 +13,7 @@ import style
 from config import ASSETS
 from menu import STORES, breadcrumb
 from state import toggle_favorite
+from viewport import ua_mobile
 
 
 def _auth_configured() -> bool:
@@ -60,16 +61,16 @@ def _admin_pin() -> str:
 
 
 def _staff_form():
-    st.caption("아르바이트·사원용이에요. 접속 번호는 관리자에게 받아 주세요.")
     with st.form("staff_login", border=False):
         name = st.text_input("이름", key="staff_login_name")
         pin = st.text_input("접속 번호", type="password", key="staff_login_pin")
-        if st.form_submit_button("직원 로그인", icon=":material/smartphone:", width="stretch"):
+        if st.form_submit_button("로그인", type="primary", width="stretch"):
             person = accounts.find_staff(name)
             if person and store_db.check_pin(person["name"], pin):
                 st.session_state.user = {**person, "email": "", "role": "staff"}
                 st.rerun()
             st.error("이름 또는 접속 번호가 맞지 않아요.")
+    st.caption("접속 번호를 모르면 매장 관리자에게 물어봐 주세요.")
 
 
 def _demo_login(user_id: str):
@@ -77,11 +78,28 @@ def _demo_login(user_id: str):
     st.session_state.user = {"name": user_id.strip() or store_db.MANAGER, "email": ""}
 
 
+def _start_side() -> str:
+    """로그인 전 시작 화면이 누구 것인가: 주소의 ?who=staff|admin 이 먼저이고, 없으면 휴대폰은 직원 · 컴퓨터는 관리자."""
+    if _auth_configured():          # 외부 로그인(OIDC)은 관리자 계정만 쓴다
+        return "admin"
+    who = st.query_params.get("who")
+    return who if who in ("staff", "admin") else "staff" if ua_mobile() else "admin"
+
+
+def _switch_side(who: str):
+    st.query_params["who"] = who    # 주소에 남겨 새로고침하거나 즐겨찾기해도 같은 시작 화면이 열린다
+
+
 def render_login():
-    """처음 접속했을 때 보이는 화면: ORDO 소개 홈페이지 + 로그인 상자. 로그인하면 사용자 상태가 채워져 다음 실행부터 앱 본문이 나온다."""
+    """로그인 전 시작 화면. 관리자는 ORDO 소개 홈페이지 + 로그인 상자, 직원은 휴대폰 앱 모양의 화면을 본다.
+    로그인하면 사용자 상태가 채워져 다음 실행부터 앱 본문이 나온다."""
     import landing
-    style.inject_login()
-    landing.render(_login_box)
+    staff = _start_side() == "staff"
+    style.inject_login(staff)
+    if staff:
+        landing.render_staff(_staff_form, lambda: st.button("관리자 화면으로", key="to_admin", type="tertiary", on_click=_switch_side, args=("admin",)))
+    else:
+        landing.render(_login_box)
 
 
 def _login_box():
@@ -89,11 +107,8 @@ def _login_box():
     if _auth_configured():
         st.button("로그인", icon=":material/login:", type="primary", width="stretch", on_click=st.login)
         return
-    admin_tab, staff_tab = st.tabs(["관리자", "직원"])
-    with admin_tab:
-        _admin_form()
-    with staff_tab:
-        _staff_form()
+    _admin_form()
+    st.button("아르바이트·사원이라면 직원 앱으로", key="to_staff", type="tertiary", width="stretch", on_click=_switch_side, args=("staff",))
 
 
 def _admin_form():

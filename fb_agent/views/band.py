@@ -53,13 +53,13 @@ def bubbles(rows: list[dict], me: str, name_of=lambda r: r["name"]) -> str:
 
 TALK_CSS = """<style>
 .talk { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.3rem 0; }
-.talk .day { align-self: center; font-size: 0.78rem; color: #6B7684; background: rgba(25,31,40,0.05); border-radius: 99px; padding: 0.2rem 0.75rem; margin: 0.5rem 0; }
+.talk .day { align-self: center; font-size: max(11px, 0.78rem); color: #6B7684; background: rgba(25,31,40,0.05); border-radius: 99px; padding: 0.2rem 0.75rem; margin: 0.5rem 0; }
 .talk .m { display: flex; flex-direction: column; align-items: flex-start; } .talk .m.me { align-items: flex-end; }
-.talk .n { font-size: 0.82rem; font-weight: 600; color: #4E5968; margin: 0.35rem 0 0.25rem 0.15rem; }
+.talk .n { font-size: max(11px, 0.82rem); font-weight: 600; color: #4E5968; margin: 0.35rem 0 0.25rem 0.15rem; }
 .talk .line { display: flex; align-items: flex-end; gap: 0.4rem; max-width: 84%; } .talk .me .line { flex-direction: row-reverse; }
 .talk .bb { background: #F2F4F6; color: #191F28; border-radius: 18px 18px 18px 6px; padding: 0.6rem 0.9rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .talk .me .bb { background: #3182F6; color: #fff; border-radius: 18px 18px 6px 18px; }
-.talk i { font-style: normal; font-size: 0.72rem; color: #8B95A1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.talk i { font-style: normal; font-size: max(11px, 0.72rem); color: #8B95A1; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .talk .sys { align-self: center; display: flex; gap: 0.45rem; align-items: center; background: #E8F3FF; color: #1B64DA; border-radius: 12px; padding: 0.5rem 0.85rem; font-size: 0.88rem; line-height: 1.45; max-width: 94%; }
 .talk .sys .mi { font-size: 1.15rem; } .talk .sys i { color: #4E5968; }
 </style>"""

@@ -39,8 +39,9 @@ button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparen
 button:focus-visible { outline: 3px solid #1B64DA; outline-offset: 2px; z-index: 3; }
 button:disabled { cursor: default; }
 .note { margin-top: 10px; padding: 10px 12px; min-height: 56px; box-sizing: border-box; background: #fff; border: 1px solid #E5E8EB; border-radius: 12px; font-size: 13.5px; line-height: 1.55; }
-.note.float { position: sticky; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 18px rgba(25, 31, 40, 0.12); }
+.note.float { position: sticky; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 18px rgba(25, 31, 40, 0.12); background: #1F3A5F; border-color: #1F3A5F; color: #E8F3FF; }
 .note b { display: block; color: #191F28; font-size: 14.5px; }
+.note.float b { color: #FFFFFF; }
 .count { margin-top: 6px; font-size: 13px; color: #4E5968; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: #fff; border-top: 1px solid #E5E8EB; padding: 12px max(16px, calc(50vw - 224px)) calc(12px + env(safe-area-inset-bottom)); }
 .ok { display: block; width: 100%; min-height: 46px; border: 0; border-radius: 12px; background: #3182F6; color: #fff; font-size: 14.5px; font-weight: 700; }

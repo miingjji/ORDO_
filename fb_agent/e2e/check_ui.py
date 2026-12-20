@@ -291,7 +291,7 @@ def main():
             check(not errs, "1440px: JS 에러 없음")
             pg.context.close()
 
-            pg, errs = open_app(br, url, 390, 844, wait="h1", user_agent=MOBILE_UA, is_mobile=True, device_scale_factor=2)
+            pg, errs = open_app(br, url, 390, 844, path="?who=admin", wait="h1", user_agent=MOBILE_UA, is_mobile=True, device_scale_factor=2)
             pg.screenshot(path=out / "12_mobile_390.png", full_page=True)
             toggle = pg.locator('[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapsedControl"] button').first
             if toggle.count():

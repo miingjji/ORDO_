@@ -421,10 +421,6 @@ html {{ scroll-behavior: smooth; }}
 .st-key-login-box [data-testid="stTextInputRootElement"]:focus-within {{ box-shadow: 0 0 0 2px {ACCENT}; }}
 .st-key-login-box [data-testid="stFormSubmitButton"] button {{ min-height: 3rem; margin-top: 0.4rem; }}
 .st-key-login-box [data-testid="stFormSubmitButton"] button p {{ font-size: 1rem; font-weight: 650; }}
-.st-key-login-box [data-testid="stTabs"] [role="tablist"] {{ background: {PAPER}; border-radius: 10px; padding: 0.25rem; gap: 0.25rem; border: 0; }}
-.st-key-login-box [data-testid="stTabs"] [role="tab"] {{ flex: 1; justify-content: center; border-radius: 8px; padding: 0.5rem; font-weight: 600; color: {MUTED}; }}
-.st-key-login-box [data-testid="stTabs"] [role="tab"][aria-selected="true"] {{ background: {SURFACE}; color: {HEADING}; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }}
-.st-key-login-box [data-testid="stTabs"] [role="tablist"] > :not([role="tab"]) {{ display: none; }}
 
 .lp-sec {{ padding: clamp(3.5rem, 9vh, 5.5rem) 0; border-top: 1px solid {LINE}; scroll-margin-top: 4.25rem; }}
 .lp-sec.alt {{ background: #F7F8FA; }}
@@ -463,8 +459,31 @@ html {{ scroll-behavior: smooth; }}
 """
 
 
-def inject_login():
-    st.html(f"<style>{LOGIN_CSS}</style>")
+# 직원 시작 화면: 로그인한 뒤의 직원 앱(views/staff.py)과 같은 회색 바탕 · 파랑 인사 카드 · 둥근 흰 카드
+STAFF_LOGIN_CSS = f"""
+html {{ font-size: 13px !important; }}   /* 직원 앱과 같은 기준 크기 */
+.stApp {{ background: #F2F4F6; }}
+.st-key-staff-start {{ max-width: 480px; margin: 0 auto; padding: 1rem 1rem 2rem; box-sizing: border-box; gap: 0.8rem; }}
+.ss-hero {{ position: relative; overflow: hidden; border-radius: 20px; background: {ACCENT}; color: #FFFFFF; padding: 1.2rem 1.25rem; min-height: 10rem; box-sizing: border-box; }}
+.ss-hero span {{ font-size: 1rem; font-weight: 600; }}
+.ss-hero h1 {{ margin: 0.4rem 0 0; padding: 0; color: #FFFFFF; font-size: 1.75rem; font-weight: 800; line-height: 1.3; letter-spacing: -0.02em; }}
+.ss-hero img {{ position: absolute; right: -0.4rem; bottom: -0.2rem; width: 9rem; }}
+.st-key-staff-start .st-key-login-box {{ max-width: none !important; margin: 0 !important; border: 0; border-radius: 18px; box-shadow: none; padding: 1.3rem 1.2rem 1.1rem !important; }}
+.st-key-staff-start [data-testid="stTextInputRootElement"] {{ min-height: 3.2rem; }}
+.st-key-staff-start [data-testid="stTextInputRootElement"] input {{ font-size: 16px; }}
+.st-key-staff-start [data-testid="stFormSubmitButton"] button {{ min-height: 3.3rem; }}
+.ss-list {{ list-style: none; margin: 0; padding: 0.4rem 1.2rem !important; background: {SURFACE}; border-radius: 18px; }}
+.ss-list li {{ display: flex; align-items: center; gap: 0.9rem; margin: 0; padding: 0.85rem 0; border-bottom: 1px solid #F2F4F6; }}
+.ss-list li:last-child {{ border-bottom: 0; }}
+.ss-list i {{ display: grid; place-items: center; width: 2.6rem; height: 2.6rem; flex: none; border-radius: 12px; background: {ACCENT}; }}
+.ss-list b {{ display: block; color: {HEADING}; font-size: 1rem; font-weight: 700; }}
+.ss-list span {{ color: {MUTED}; font-size: 0.87rem; }}
+.st-key-to_admin {{ align-self: center; }}
+"""
+
+
+def inject_login(staff: bool = False):
+    st.html(f"<style>{LOGIN_CSS}{STAFF_LOGIN_CSS if staff else ''}</style>")
 
 
 # Streamlit 은 테두리 있는 상자에 안정된 이름을 붙이지 않는다 (내부 클래스명은 높이·버전마다 바뀜).

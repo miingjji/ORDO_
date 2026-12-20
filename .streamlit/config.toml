@@ -1,4 +1,4 @@
-# 업무 화면 테마 (2026-12-12): 토스 비즈니스·배민 사장님광장 수준의 정돈된 화면.
+# 업무 화면 테마: 정돈된 업무 화면(2026-12-12) + 로고의 먹색에서 따온 '매장 장부' 모양(2026-12-20, style.py 설명 참고).
 # 면(backgroundColor)은 흰색 — 표·차트·팝오버가 이 색을 따른다. 앱 바탕의 옅은 회색 #EDEFF2 는 style.py 가 칠한다.
 # 글자 #191F28, 포인트는 파랑 #3182F6 하나. 빨강·주황은 '문제가 있는 곳'에만.
 # 글씨체는 Pretendard (static/fonts, OFL 라이선스)를 앱에 담아 쓴다. 카드·여백·표 같은 모양은 style.py 의 CSS 가 맡는다.
@@ -19,16 +19,16 @@ linkColor = "#1B64DA"
 font = "Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif"
 codeFont = "'D2Coding', 'Noto Sans Mono', monospace"
 baseFontSize = 15
-baseRadius = "10px"
-buttonRadius = "10px"
+baseRadius = "6px"
+buttonRadius = "6px"
 showSidebarBorder = true
 headingFontSizes = ["1.75rem", "1.3rem", "1.1rem"]
 headingFontWeights = [700, 700, 650]
 metricValueFontSize = "1.7rem"
 metricValueFontWeight = 700
 dataframeBorderColor = "#E5E8EB"
-dataframeHeaderBackgroundColor = "#F9FAFB"
-dataframeHeaderTextColor = "#4E5968"
+dataframeHeaderBackgroundColor = "#DCE4EF"
+dataframeHeaderTextColor = "#22304A"
 redColor = "#D63A3F"
 orangeColor = "#C76A00"
 yellowColor = "#9A6B00"

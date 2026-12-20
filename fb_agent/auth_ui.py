@@ -4,6 +4,7 @@
 """
 import os
 import secrets
+from html import escape
 
 import streamlit as st
 
@@ -11,7 +12,7 @@ import accounts
 import store_db
 import style
 from config import ASSETS
-from menu import STORES, breadcrumb
+from menu import STORES, breadcrumb, note_of
 from state import toggle_favorite
 from viewport import ua_mobile
 
@@ -76,6 +77,8 @@ def _staff_form():
 
 def _demo_login(user_id: str):
     """데모 로그인: 아이디·비밀번호를 비워 둬도 들어갈 수 있다. 비밀번호는 확인하지 않고 저장하지도 않는다."""
+    import demo_chat
+    demo_chat.seed_if_empty()
     st.session_state.user = {"name": user_id.strip() or store_db.MANAGER, "email": ""}
 
 
@@ -142,21 +145,21 @@ def _toggle_agent():
     st.session_state.agent_open = not st.session_state.agent_open
 
 
-def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, show_agent: bool, compact: bool = False):
-    """compact: 첫 화면처럼 경로·즐겨찾기 없이 제목 한 줄과 오른쪽 도구(매장·계정)만 그린다."""
+def render_header(leaf_id: str, leaf_title: str, agent_mode: str, open_drawer, show_agent: bool, compact: bool = False, note: str = ""):
+    """화면 맨 위 흰 띠: 업무 이름 · 제목 · 한 줄 설명, 오른쪽에 매장·에이전트·계정. compact = 첫 화면(즐겨찾기 없이)."""
     ss = st.session_state
-    left, right = st.columns([5, 5], vertical_alignment="center")
+    with st.container(key="topbar"):
+        left, right = st.columns([6, 5], vertical_alignment="center")
     with left:
-        if compact:
+        st.html(f'<div class="tb-k">{escape("오늘 현황" if compact else breadcrumb(leaf_id)[0])}</div>')
+        with st.container(horizontal=True, vertical_alignment="center", key="tb-title"):
             st.title(leaf_title, width="content")
-        else:
-            with st.container(horizontal=True, vertical_alignment="center"):
-                st.title(leaf_title, width="content")
+            if not compact:
                 fav = leaf_id in ss.favorites
                 st.button(":material/star:", key="fav_toggle", type="primary" if fav else "tertiary",
                           help="즐겨찾기 해제" if fav else "즐겨찾기에 추가", on_click=toggle_favorite, args=(leaf_id,))
-            with st.container(key="crumb"):
-                st.caption(" › ".join(breadcrumb(leaf_id)[:-1]))      # 마지막 이름은 바로 위 제목과 같아 뺀다
+        if note or note_of(leaf_id):
+            st.html(f'<div class="tb-n">{escape(note or note_of(leaf_id))}</div>')
     with right:
         with st.container(horizontal=True, horizontal_alignment="right", vertical_alignment="center", key="pagetools"):
             st.selectbox("매장", STORES, index=STORES.index(ss.store), key="store_widget", on_change=_set_store,

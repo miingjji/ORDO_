@@ -1,11 +1,10 @@
 """관리자 질문에 답하는 도우미 (Streamlit 비의존): 질문을 보고 매장 자료 조회 도구를 골라 쓴 뒤, 그 결과로만 답한다.
 
-도구 고르기: 먼저 코드 규칙(낱말·날짜·품목·이름)으로 고르고, 못 고르면 LLM 에게 도구 이름만 고르게 한다.
-LLM 에는 질문 문장과 도구 설명만 보낸다. 직원 이름은 가리고, 매출·재고 같은 조회 결과는 보내지 않는다. 숫자는 모두 코드가 계산한다.
+평소에는 ai_chat 의 모델이 여기 TOOLS 를 골라 부르고 답을 쓴다. 모델을 쓸 수 없을 때(키 없음·오류)는 reply() 가 낱말 규칙으로 도구를 골라 답한다.
+숫자는 어느 쪽이든 여기 도구가 실제 자료로 계산한다.
 """
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -18,6 +17,8 @@ from ops_agent import DOW, when
 
 _STOP = re.compile(r"어떻게|어디|언제|며칠|뭐|무엇|왜|얼마나|헷갈려\w*|궁금\w*|알려\s?\w*|되나요|되죠|돼죠|자꾸|돼요|해요|하나요|인가요|이야|이에요|안내해|먹는|하면|하는|[?!~.]")
 _ASKS = re.compile(r"\?|나요|까요|가요|은지|는지|헷갈|궁금|모르겠|알려|뭐|뭘|무슨|어떻게|어디|언제|몇|왜")
+DAYS = {"크리스마스 이브": (12, 24), "크리스마스이브": (12, 24), "크리스마스": (12, 25), "성탄절": (12, 25), "삼일절": (3, 1), "어린이날": (5, 5), "현충일": (6, 6),
+        "광복절": (8, 15), "개천절": (10, 3), "한글날": (10, 9)}      # 날짜가 정해진 날 (설날·추석은 해마다 달라 달력에서 찾는다)
 MIN_COVER = 0.5         # 매뉴얼 검색에서 질문 낱말이 이만큼은 들어 있어야 답으로 쓴다
 
 
@@ -26,6 +27,7 @@ class Reply:
     text: str
     used: list[str] = field(default_factory=list)                 # 확인한 자료
     links: list[tuple[str, str]] = field(default_factory=list)    # (버튼 글자, 화면 id)
+    facts: list[tuple[str, str, str]] = field(default_factory=list)    # AI 가 확인한 것: (도구 설명, 질의, 결과 글)
 
 
 # ---------------- 질문에서 날짜·품목·이름 읽기 ----------------
@@ -33,6 +35,12 @@ def read_day(q: str, today: date) -> date | None:
     for w, n in (("그저께", -2), ("어제", -1), ("오늘", 0), ("내일", 1), ("모레", 2)):
         if w in q:
             return today + timedelta(days=n)
+    iso = re.search(r"(20\d\d)[-./년]\s*(\d{1,2})[-./월]\s*(\d{1,2})", q)
+    if iso:
+        try:
+            return date(*map(int, iso.groups()))
+        except ValueError:
+            return None
     m = re.search(r"(\d{1,2})\s*(?:월|/|\.)\s*(\d{1,2})", q)
     if m:
         try:
@@ -40,6 +48,10 @@ def read_day(q: str, today: date) -> date | None:
             return min((d, d.replace(year=d.year - 1), d.replace(year=d.year + 1)), key=lambda x: abs((x - today).days))
         except ValueError:
             return None
+    for w, (mo, dd) in DAYS.items():
+        if w in q:
+            d = date(today.year, mo, dd)
+            return d if d >= today else d.replace(year=d.year + 1)
     m = re.search(r"(지난|저번|이번|다음)\s*주\s*([월화수목금토일])요일|(?<![가-힣])([월화수목금토일])요일", q)
     if m:
         wd = DOW.index(m.group(2) or m.group(3))
@@ -58,7 +70,7 @@ def read_period(q: str, last: date, today: date) -> tuple[date, date, str]:
         s = date(y, int(m.group(1)), 1)
         return s, min((s + timedelta(days=32)).replace(day=1) - timedelta(days=1), last), f"{y}년 {s.month}월"
     if re.search(r"지난\s?달|저번\s?달|전월", q):
-        e = first - timedelta(days=1)
+        e = min(today.replace(day=1), first if last < today.replace(day=1) - timedelta(days=1) else today) - timedelta(days=1)      # 오늘 기준 지난달, 그달 자료가 덜 들어왔으면 그 앞 달
         return e.replace(day=1), e, f"{e.month}월"
     if re.search(r"이번\s?달|이달", q):
         return first, last, f"{first.month}월 (자료가 있는 {last:%m/%d}까지)"
@@ -153,6 +165,15 @@ def t_sales(q, ctx, a) -> Reply:
         if hit.empty:
             return Reply(f"{when(d)}은 휴점일이거나 예측할 자료가 없어요.", ["매출 예측"])
         return Reply(f"{when(d)} 매출은 아직 자료가 없어 **예측**으로 알려 드려요. 약 **{_won(float(hit['sales'].iloc[0]))}**이에요. (평균 오차 약 {sd.FORECAST_ERR}%)", ["매출 예측 모델"], [("매출 현황", "sales-daily")])
+    week = re.search(r"(이번|다음)\s?주", q)
+    if week and not d:
+        mon = ctx.today - timedelta(days=ctx.today.weekday()) + timedelta(days=7 if week.group(1) == "다음" else 0)
+        sun = mon + timedelta(days=6)
+        fc = sd.forecast_daily(sun)
+        hit = fc[(fc["date"].dt.date >= mon) & (fc["date"].dt.date <= sun)]
+        if mon > last and not hit.empty:
+            return Reply(f"{week.group(1)} 주({mon:%m/%d}~{sun:%m/%d}) 매출은 아직 실제 자료가 없어 **예측**이에요. 합계 약 **{_won(float(hit['sales'].sum()))}** (하루 평균 오차 약 {sd.FORECAST_ERR}%, 실제 자료는 {last:%m/%d}까지)\n"
+                         + "\n".join(f"- {when(x.date.date())} 약 {_won(float(x.sales))}" for x in hit.itertuples()), ["매출 예측 모델"], [("매출 현황", "sales-daily")])
     s, e, label = read_period(q, last, ctx.today)
     cur = sd.daily(s, e)
     if cur.empty:
@@ -227,7 +248,8 @@ def t_schedule(q, ctx, a) -> Reply:
 def t_staffing(q, ctx, a) -> Reply:
     import staffing_agent as sa
     d = read_day(q, ctx.today)
-    start, end = (d, d) if d else (ctx.today, ctx.today + timedelta(days=6))
+    mon = ctx.today - timedelta(days=ctx.today.weekday()) + timedelta(days=7)
+    start, end = (d, d) if d else (mon, mon + timedelta(days=6)) if re.search(r"다음\s?주", q) else (ctx.today, ctx.today + timedelta(days=6))
     months = sorted({f"{start:%Y-%m}", f"{end:%Y-%m}"})
     import pandas as pd
     m = pd.concat([sa.apply_adjust(sa.month_plan(x), store_db.adjustments()) for x in months])
@@ -238,6 +260,65 @@ def t_staffing(q, ctx, a) -> Reply:
     lack, over = int((m["판단"] == "부족").sum()), int((m["판단"] == "여유").sum())
     head = f"부족한 날이 **{lack}일**, 여유로운 날이 {over}일 있어요." if lack or over else "모두 적정해요."
     return Reply(head + "\n" + "\n".join(lines), ["근무 스케줄", "매출 예측", "필요 근무시간 모델"], [("일자별 적정 인력", "hr-staffing")])
+
+
+def t_plan_day(q, ctx, a) -> Reply:
+    """하루 인력 계획에 필요한 것을 한 번에: 예상 매출, 지난 두 해 같은 날 실적, 필요·현재 근무, 출근 시각별 인원, 더 부를 수 있는 사람."""
+    import approved_shift
+    import sales_data as sd
+    import staffing_agent as sa
+    import store_calendar as sc
+    import team_plan
+    d = read_day(q, ctx.today) or ctx.today + timedelta(days=1)
+    if sc.is_closed(d):
+        return Reply(f"{when(d)}은 휴점일이에요.", ["운영 달력"])
+    plan = sa.apply_adjust(sa.month_plan(f"{d:%Y-%m}"), store_db.adjustments())
+    row = plan[plan["날짜"] == d].iloc[0]
+    name = sc.public_holidays().get(d)
+    out = [f"{when(d)}{f' {name}' if name else ''} ({row['묶음']}). 쉬는 시간 {'1시간' if d.weekday() >= 5 or name else '2시간'}."]
+    model, per = sa.fit(sa.daily_hours(), sa.sales_history(), d.replace(day=1)), sa.per_person(sa.daily_hours(), d.replace(day=1)).get(row["묶음"])
+    ppl = lambda h: f"{h:,.0f}시간(약 {round(h / per)}명)" if per else f"{h:,.0f}시간"
+    past, top = [], 0.0
+    for back in (1, 2):
+        p = d.replace(year=d.year - back) if (d.month, d.day) != (2, 29) else None
+        if name is None and p:
+            p = d - timedelta(weeks=52 * back)          # 공휴일이 아니면 같은 요일끼리 견준다
+        got = sd.day_sales(p) if p else None
+        if got:
+            h = sa.daily_hours()
+            worked = f", 실제 근무 {h['인원'][p]:.0f}명 {h['시간'][p]:,.0f}시간" if p in h.index else ""
+            past.append(f"- {p:%Y년} {when(p)} 실적: 매출 {_won(got['sales'])}, 객수 {got['customers']:,.0f}명{worked}")
+            top = top or float(got["sales"])            # 가장 최근 해
+    if row["예상매출"]:
+        out.append(f"- 예상 매출 {_won(row['예상매출'])} (평균 오차 약 {sd.FORECAST_ERR}%), 여기에 필요한 근무 {row['필요_하한']:,.0f}~{row['필요_상한']:,.0f}시간, {row['필요인원_하한']:.0f}~{row['필요인원_상한']:.0f}명")
+    out += past
+    if top and row["예상매출"] and top > row["예상매출"] * 1.15 and (n := sa.need(model, d, top)):
+        out.append(f"- 주의: 지난해 실적이 예측보다 {(top / row['예상매출'] - 1) * 100:.0f}% 높아요. 지난해만큼 팔리면 필요한 근무는 {ppl(n[0])}, 범위 {n[1]:,.0f}~{n[2]:,.0f}시간")
+    rows = approved_shift.apply(sa._foh_rows())
+    day = rows[(rows["date"] == d) & rows["종류"].isin(team_plan.WORK)].sort_values("원문")
+    if day.empty:
+        out.append("- 짜 둔 근무가 아직 없어요.")
+    else:
+        groups = {}
+        for _, r in day.iterrows():
+            groups.setdefault(dict(N.CODES).get(str(r["원문"])[:1], 0) + (0.5 if "S" in str(r["원문"])[:2] else 0), []).append(r["이름"])
+        out.append(f"- 지금 짜 둔 홀 근무 {len(day)}명 {day['근무시간'].sum():,.0f}시간" + (" (ORDO 배치안, 확정 전)" if d > team_plan.data_end() else "") + (f", 판단 {row['판단']}" if row["판단"] in sa.STATUS else ""))
+        out.append("- 출근 시각별: " + " / ".join(f"{int(h)}시{'30분' if h % 1 else ''} {len(v)}명({', '.join(v)})" for h, v in sorted(groups.items())))
+    skip = store_db.unavailable(d) | team_plan.trainees()
+    cand = [c for c in sa.candidates(d, per or 8.0, "", rows) if c.name not in skip][:5]
+    if cand:
+        out.append("- 그날 쉬는 사람 중 부르기 좋은 순서: " + " / ".join(f"{c.name}({c.kind}, 이번 주 {c.week_hours:g}시간" + (f", 추가 인건비 약 {c.extra_cost / 1e4:,.0f}만원" if c.extra_cost else "") + (f", {'·'.join(c.flags)}" if c.flags else "") + ")" for c in cand))
+    wait = [r for r in store_db.requests(store_db.PENDING) if r["day"] == d]
+    if wait:
+        out.append("- 그날 대기 중인 신청: " + ", ".join(f"{r['name']} {r['kind']}" for r in wait))
+    return Reply("\n".join(out), ["매출 예측", "지난해 매출", "근무 스케줄", "필요 근무시간 모델"], [("일자별 적정 인력", "hr-staffing"), ("스케줄표", "hr-schedule")])
+
+
+def t_todo(q, ctx, a) -> Reply:
+    todo = [p for p in a.get("plans") or [] if p.action]
+    if not todo:
+        return Reply("지금 결정할 일은 없어요.", ["에이전트 점검"])
+    return Reply("지금은 이 순서로 처리하면 돼요.\n" + "\n".join(f"{i}. **{p.title}**: {p.why}" for i, p in enumerate(todo[:5], 1)), ["재고", "근무 신청", "채팅", "교육 진도"], [("에이전트 작업공간", "agent")])
 
 
 def t_day_off(q, ctx, a) -> Reply:
@@ -295,11 +376,13 @@ def t_manual(q, ctx, a) -> Reply:
 
 
 def t_notice(q, ctx, a) -> Reply:
-    text, src = notice_answer(q)
+    text, src = notice_answer(q, ctx.today)
     return Reply(text or f"{N.DEADLINE}\n\n준비할 서류: {', '.join(N.PAPERS)}\n\n준비물: {', '.join(N.CLOTHES)}", [src or "고정 안내"])
 
 
 TOOLS = {
+    "todo": (t_todo, "지금 먼저 해야 할 일의 순서 (발주·신청·채팅·교육을 모아 본 것)"),
+    "plan_day": (t_plan_day, "하루 인원을 어떻게 짤지: 예상 매출, 지난해 같은 날 실적, 필요 인원, 짜 둔 근무, 더 부를 수 있는 사람"),
     "stock_item": (t_stock_item, "특정 식자재 품목의 남은 재고, 떨어지는 날, 발주 추천과 이유"),
     "orders": (t_orders, "지금 발주해야 하는 품목 목록"),
     "stock": (t_stock, "전체 재고 상태와 먼저 떨어질 품목"),
@@ -313,13 +396,25 @@ TOOLS = {
     "requests": (t_requests, "대기 중인 휴무·연차·단축 신청"),
     "training": (t_training, "신입 교육 진도와 약한 내용"),
     "manual": (t_manual, "서비스 매뉴얼 내용: 응대 멘트, 메뉴 설명, 세팅, 청소 방법"),
-    "notice": (t_notice, "근무 코드의 출근 시각, 준비 서류, 준비물, 스케줄 신청 마감"),
+    "notice": (t_notice, "쉬는 시간, 근무 코드의 출근 시각, 준비 서류, 준비물, 스케줄 신청 마감"),
     "calendar": (t_calendar, "운영 일정과 휴무일"),
 }
 
 
 # ---------------- 매뉴얼·안내문에서 답 찾기 (직원 답장 초안도 같이 씀) ----------------
-def notice_answer(q: str) -> tuple[str, str]:
+def run_tool(name: str, q: str, ctx: AgentContext, plans: list | None = None) -> Reply:
+    if name not in TOOLS:
+        return Reply(f"'{name}' 도구는 없어요. 쓸 수 있는 도구: {', '.join(TOOLS)}")
+    try:
+        return TOOLS[name][0](q, ctx, {"plans": plans})
+    except Exception as e:          # 한 도구가 실패해도 나머지로 답한다
+        return Reply(f"{TOOLS[name][1]} 자료를 읽지 못했어요. ({type(e).__name__})")
+
+
+def notice_answer(q: str, today: date | None = None) -> tuple[str, str]:
+    rest = N.break_answer(q, today or store_db.today_kst())
+    if rest:
+        return rest, "쉬는 시간 규칙"
     code = N.code_answer(q)
     if code:
         return code, "근무 코드 안내"
@@ -378,9 +473,14 @@ def manual_answer(q: str) -> tuple[str, str]:
     return "\n".join(f"- {x[:160]}" for x in lines[:4]), f"매뉴얼 {c.page} '{ta.topic_label(c.title)}'"
 
 
-def staff_reply(name: str, text: str) -> tuple[str, str]:
+def staff_reply(name: str, text: str, today: date | None = None) -> tuple[str, str]:
     """직원 채팅에 보낼 답장 초안과 근거. 매장 자료에서 찾지 못하면 초안을 만들지 않는다."""
-    if re.search(r"(휴무|연차|쉬|빠지|못 나).*(싶|될까|되나|가능|돼요)", text):
+    rest = N.break_answer(text, today or store_db.today_kst())
+    if rest:
+        return rest, "쉬는 시간 규칙"
+    if re.search(r"(출근|근무).*(어려|힘들|못)|못 (나가|갈)|결근", text):
+        return "알려 줘서 고마워요. 휴대폰 '신청' 탭에서 날짜와 사유를 보내 주면, 대신 근무할 사람을 확인하고 바로 알려 줄게요.", "근무 신청 방법"
+    if re.search(r"(휴무|연차|쉬[고면어]|쉴|빠지|못 나).*(싶|될까|되나|가능|돼요)", text):
         return f"휴대폰 '신청' 탭에서 날짜를 골라 보내 주시면 인원을 확인하고 바로 알려 드릴게요. {N.DEADLINE}", "근무 신청 방법"
     if re.fullmatch(r"[\s!~.ㅎㅋㅠ^]*(안녕하세[요여]|안녕하십니까|감사합니다|고맙습니다|네+|넵)[\s!~.ㅎㅋㅠ^]*", text):
         return ("안녕하세요! 궁금한 점이 있으면 편하게 남겨 주세요." if "안녕" in text else ""), "인사"
@@ -403,6 +503,12 @@ def choose(q: str, ctx: AgentContext) -> list[str]:
         out.append("notice")
     if N.code_answer(q):
         return out
+    if N.break_answer(q, ctx.today):
+        return ["notice"]
+    if h(r"뭐부터|무엇부터|할 일|우선순위|뭐 해야|급한 (일|거|것)"):
+        return ["todo"]
+    if h(r"(인원|인력|근무|스케줄|사람|몇 명).*(짜|어떻게|필요|넣|배치)") and read_day(q, ctx.today):
+        return ["plan_day"]
     person = h(r"님|씨|누구|누가") or find_person(q, _staff_names())
     if h(r"쉬어도|쉬면|빠져도|빠지면|휴무.*(돼|되|가능|괜찮)") and person:
         return ["day_off"]
@@ -435,47 +541,16 @@ def choose(q: str, ctx: AgentContext) -> list[str]:
     return list(dict.fromkeys(out))[:2]
 
 
-def mask(q: str, names) -> str:
-    for n in names:
-        q = q.replace(n, "직원")
-    return q
-
-
-def llm_choose(q: str, ask) -> list[str]:
-    """LLM 이 도구 이름만 고른다. ask(prompt) -> str. 없는 도구 이름은 버린다."""
-    prompt = ("음식점 관리자의 질문에 답하려면 어떤 조회 도구를 써야 하는지 골라 주세요. 맞는 도구가 없으면 빈 목록을 주세요.\n"
-              + "\n".join(f"- {k}: {d}" for k, (_, d) in TOOLS.items()) + f'\n\n질문: {mask(q, _staff_names())}\n\nJSON 으로만 답하세요: {{"tools": ["이름"]}} (최대 2개)')
-    try:
-        m = re.search(r"\{.*\}", ask(prompt) or "", re.S)
-        return [t for t in json.loads(m.group(0)).get("tools", []) if t in TOOLS][:2] if m else []
-    except Exception:
-        return []
-
-
-def reply(q: str, ctx: AgentContext, ask=None, plans: list | None = None) -> Reply:
+def reply(q: str, ctx: AgentContext, plans: list | None = None) -> Reply:
+    """AI 없이 낱말 규칙으로 답한다."""
     q = q.strip()
     if not q:
         return Reply("질문을 입력해 주세요.")
-    if re.search(r"뭐부터|무엇부터|할 일|우선순위|뭐 해야|급한 (일|거|것)", q):
-        todo = [p for p in plans or [] if p.action]
-        if not todo:
-            return Reply("지금 결정할 일은 없어요.", ["에이전트 점검"])
-        return Reply("지금은 이 순서로 처리하면 돼요.\n" + "\n".join(f"{i}. **{p.title}**: {p.why}" for i, p in enumerate(todo[:5], 1)), ["재고", "근무 신청", "채팅", "교육 진도"], [("에이전트 작업공간", "agent")])
     tools = choose(q, ctx)
-    by_llm = False
-    if not tools and ask:
-        tools = llm_choose(q, ask)
-        by_llm = bool(tools)
     if not tools:
         text, src = manual_answer(q)
         if text:
             return Reply(text, [src])
-        return Reply("이 질문은 매장 자료에서 답을 찾지 못했어요. 이런 것을 물어볼 수 있어요.\n\n- 지난주 매출이 왜 줄었어?\n- 짜사이 언제 떨어져?\n- 내일 누가 출근해?\n- 샘플러 먹는 순서가 어떻게 돼?")
-    parts = []
-    for t in tools:
-        try:
-            parts.append(TOOLS[t][0](q, ctx, {}))
-        except Exception as e:          # 한 도구가 실패해도 나머지는 답한다
-            parts.append(Reply(f"{TOOLS[t][1]} 자료를 읽지 못했어요. ({type(e).__name__})"))
-    used = list(dict.fromkeys(u for p in parts for u in p.used)) + (["AI가 도구 선택"] if by_llm else [])
-    return Reply("\n\n".join(p.text for p in parts), used, list(dict.fromkeys(x for p in parts for x in p.links))[:3])
+        return Reply("이 질문은 매장 자료에서 답을 찾지 못했어요. 이런 것을 물어볼 수 있어요.\n\n- 지난주 매출이 왜 줄었어?\n- 짜사이 언제 떨어져?\n- 크리스마스 인원 어떻게 짜지?\n- 샘플러 먹는 순서가 어떻게 돼?")
+    parts = [run_tool(t, q, ctx, plans) for t in tools]
+    return Reply("\n\n".join(p.text for p in parts), list(dict.fromkeys(u for p in parts for u in p.used)), list(dict.fromkeys(x for p in parts for x in p.links))[:3])

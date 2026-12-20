@@ -57,20 +57,23 @@ TALK_CSS = """<style>
 .talk .m { display: flex; flex-direction: column; align-items: flex-start; } .talk .m.me { align-items: flex-end; }
 .talk .n { font-size: max(11px, 0.82rem); font-weight: 600; color: #4E5968; margin: 0.35rem 0 0.25rem 0.15rem; }
 .talk .line { display: flex; align-items: flex-end; gap: 0.4rem; max-width: 84%; } .talk .me .line { flex-direction: row-reverse; }
-.talk .bb { background: #F2F4F6; color: #191F28; border-radius: 18px 18px 18px 6px; padding: 0.6rem 0.9rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.talk .me .bb { background: #3182F6; color: #fff; border-radius: 18px 18px 6px 18px; }
+.talk .bb { background: #F2F4F6; color: #191F28; border-radius: 4px 12px 12px 12px; padding: 0.6rem 0.9rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.talk .me .bb { background: #3182F6; color: #fff; border-radius: 12px 4px 12px 12px; }
 .talk i { font-style: normal; font-size: max(11px, 0.72rem); color: #8B95A1; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.talk .sys { align-self: center; display: flex; gap: 0.45rem; align-items: center; background: #E8F3FF; color: #1B64DA; border-radius: 12px; padding: 0.5rem 0.85rem; font-size: 0.88rem; line-height: 1.45; max-width: 94%; }
+.talk .sys { align-self: center; display: flex; gap: 0.45rem; align-items: center; background: #E9EEF5; color: #22304A; border-radius: 6px; padding: 0.5rem 0.85rem; font-size: 0.88rem; line-height: 1.45; max-width: 94%; }
 .talk .sys .mi { font-size: 1.15rem; } .talk .sys i { color: #4E5968; }
 </style>"""
 PAGE_CSS = """<style>
 .st-key-rooms { gap: 0.25rem; }
-.st-key-rooms button { justify-content: flex-start; min-height: 4rem; padding: 0.55rem 0.8rem; border-radius: 12px; border: 0; background: transparent; }
-.st-key-rooms button[kind="primary"] { background: #E8F3FF !important; color: #191F28 !important; }
+.st-key-rooms button { justify-content: flex-start; min-height: 4rem; padding: 0.55rem 0.8rem; border-radius: 4px; border: 0; border-bottom: 1px solid #F2F4F6; background: transparent; }
+.st-key-rooms button[kind="primary"] { background: #E9EEF5 !important; color: #191F28 !important; }
 .st-key-rooms button:hover { background: #F2F4F6; }
 .st-key-rooms button > div { width: 100%; justify-content: flex-start; } .st-key-rooms button p { text-align: left; line-height: 1.5; color: #4E5968; }
 .st-key-rooms button p strong { color: #191F28; font-size: 1rem; }
-.st-key-talkbox [data-testid="stChatInput"] > div { background: #F2F4F6; border: 0; border-radius: 14px; }
+.st-key-talkbox [data-testid="stChatInput"] > div { background: #fff; border: 1px solid #B0B8C1; border-radius: 8px; }
+.st-key-draftbox { background: #F5F7FA; border-radius: 6px; padding: 0.85rem 1rem; flex-direction: row !important; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: nowrap !important; }
+.st-key-draftbox > [data-testid="stElementContainer"]:has(.dr) { flex: 1 1 auto; min-width: 0; } .st-key-draftbox > [data-testid="stElementContainer"]:has(button) { flex: 0 0 auto; width: auto !important; }
+.dr b { font-size: 0.85rem; color: #22304A; } .dr p { margin: 0.15rem 0 0.2rem; color: #191F28; line-height: 1.55; } .dr span { font-size: 0.8rem; color: #6B7684; }
 .rhead { font-weight: 700; font-size: 1.1rem; color: #191F28; } .rhead span { font-weight: 500; font-size: 0.85rem; color: #6B7684; margin-left: 0.5rem; }
 </style>"""
 
@@ -82,6 +85,36 @@ def _pick(room: str):
 def _start_room():
     if ss.get("band_new"):
         ss.band_room, ss.band_new = ss.band_new, None
+
+
+def _tail(rows: list[dict]) -> str:
+    """답을 기다리는 글: 내가 마지막으로 답한 뒤 직원이 이어서 쓴 글 모두."""
+    out = []
+    for r in reversed(rows):
+        if r["side"] != store_db.STAFF:
+            break
+        out.append(r["body"])
+    return " ".join(reversed(out))
+
+
+def _ai_draft(mid: int, text: str):
+    """규칙·매뉴얼로 초안을 못 만든 글은 눌렀을 때만 AI 에게 부탁한다."""
+    import ai_chat
+    import training_agent as ta
+    from state import get_today
+    from views.training import _api_key, _model
+    key = _api_key()
+    if not key:
+        st.toast("AI 키가 없어 초안을 쓸 수 없어요.", icon=":material/error:")
+        return
+    try:
+        ss.ai_draft = (mid, ai_chat.draft_reply(text, get_today(), key, _model(), post=lambda u, h, b: ta._post(u, h, b, timeout=45)), "AI가 쓴 초안이에요. 내용을 확인하고 보내 주세요")
+    except ai_chat.AiError as e:
+        st.toast(f"초안을 쓰지 못했어요. {e}", icon=":material/error:")
+
+
+def _when(at: str, today: str) -> str:
+    return at[11:16] if at[:10] == today else f"{int(at[5:7])}/{int(at[8:10])}"
 
 
 def _send(room: str, text: str):
@@ -120,12 +153,16 @@ def _inbox():
             with st.container(key="talkbox"):
                 if rows and rows[-1]["side"] == store_db.STAFF and rows[-1]["kind"] == "msg":
                     draft, src = assistant.staff_reply(room, rows[-1]["body"])
-                    if draft:
-                        st.caption(f"ORDO 답장 초안 · 근거: {src}")
-                        st.markdown(draft.replace("~", "\\~"))
-                        if st.button("이대로 보내기", key=f"draft_send_{rows[-1]['id']}", icon=":material/send:"):
-                            _send(room, draft)
-                            notify.rerun_part()
+                    if not draft and ss.get("ai_draft", (0,))[0] == rows[-1]["id"]:
+                        _, draft, src = ss.ai_draft
+                    with st.container(key="draftbox"):
+                        if draft:
+                            st.html(f'<div class="dr"><b>답장 초안</b><p>{escape(draft)}</p><span>{escape(src)}</span></div>')
+                            if st.button("이대로 보내기", key=f"draft_send_{rows[-1]['id']}", type="primary"):
+                                _send(room, draft)
+                                notify.rerun_part()
+                        else:
+                            st.button("답장 초안 쓰기", key=f"draft_ai_{rows[-1]['id']}", icon=":material/edit_note:", on_click=_ai_draft, args=(rows[-1]["id"], _tail(rows)))
                 text = st.chat_input(f"{room}님에게 보내기", key=f"admin_chat_{room}", max_chars=300)
                 if text:
                     _send(room, text)
@@ -134,11 +171,12 @@ def _inbox():
         with st.container(key="head-rooms"):
             st.html(f"<h4>직원 채팅<span class='head-count'>{len(rooms)}명</span></h4>")
         with st.container(key="rooms", height=470, border=False):
+            now = f"{store_db.today_kst()}"
             for r in rooms:
                 n = r["unread"] if r["room"] != room else 0
                 body = r["body"].replace("\n", " ")
                 mark = f" :red-badge[{n}]" if n else ""
-                st.button(f"**{r['room']}**{' :gray-badge[시연]' if r['demo'] else ''}{mark}  \n{'나: ' if r['side'] == store_db.ADMIN else ''}{body[:22]}{'…' if len(body) > 22 else ''}".replace("~", "\\~"),
+                st.button(f"**{r['room']}** :gray[{'시연 · ' if r['demo'] else ''}{_when(r['created_at'], now)}]{mark}  \n{'나: ' if r['side'] == store_db.ADMIN else ''}{body[:22]}{'…' if len(body) > 22 else ''}".replace("~", "\\~"),
                           key=f"room_{r['room']}", type="primary" if r["room"] == room else "tertiary", width="stretch", on_click=_pick, args=(r["room"],))
             if not rooms:
                 st.caption("아직 대화가 없어요.")
@@ -147,7 +185,7 @@ def _inbox():
         if any(r["demo"] for r in rooms):
             st.button("시연용 대화 지우기", key="demo_del", type="tertiary", on_click=store_db.delete_demo_chat)
         else:
-            st.button("시연용 대화 넣기", key="demo_add", type="tertiary", on_click=demo_chat.add, help="실제 직원이 아닌 가상 인물 4명의 대화를 넣어요.")
+            st.button("시연용 대화 넣기", key="demo_add", type="tertiary", on_click=demo_chat.add, help="실제 직원이 아닌 가상 인물 여러 명의 대화를 넣어요.")
 
 
 def _notices():
@@ -162,7 +200,7 @@ def _notices():
                 st.checkbox("맨 위에 고정", key="nt_pin")
                 st.button("공지 올리기", type="primary", icon=":material/campaign:", on_click=_post_notice, key="nt_send")
         with st.expander("늘 고정되는 안내 (근무 코드·준비물)", icon=":material/push_pin:"):
-            st.markdown("근무 코드: " + ", ".join(f"**{c}** {h}시" for c, h in N.CODES) + f"  \n{N.CODE_NOTE}\n\n서류: {', '.join(N.PAPERS)}\n\n준비물: {', '.join(N.CLOTHES)}\n\n{N.FIRST_DAY}")
+            st.markdown("근무 코드: " + ", ".join(f"**{c}** {h}시" for c, h in N.CODES) + f"  \n{N.CODE_NOTE}\n\n쉬는 시간: {N.BREAK}\n\n서류: {', '.join(N.PAPERS)}\n\n준비물: {', '.join(N.CLOTHES)}\n\n{N.FIRST_DAY}")
     with right:
         st.subheader("올린 공지")
         for n in notice_feed.all_notices(50):

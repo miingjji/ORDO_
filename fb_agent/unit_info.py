@@ -4,6 +4,8 @@
 없으면 품목명 끝 규격('…_375ml*12ea/box')에서 읽는다. 변환 규칙은 order_units 참고.
 """
 from functools import lru_cache
+from pathlib import Path
+from time import monotonic
 
 import pandas as pd
 
@@ -17,14 +19,20 @@ def _load(stamp: tuple) -> dict:
     out = {}
     for name, *_ in stamp:
         d = pd.read_csv(name, encoding="utf-8-sig", dtype=str, usecols=["품목코드_RMS", "발주단위"]).dropna()
-        out.update(d.groupby("품목코드_RMS")["발주단위"].agg(lambda x: x.value_counts().index[0]))
+        n = d.groupby(["품목코드_RMS", "발주단위"], sort=False).size().reset_index(name="n").sort_values("n", ascending=False, kind="stable").drop_duplicates("품목코드_RMS")
+        out.update(zip(n["품목코드_RMS"], n["발주단위"]))      # 품목마다 가장 많이 쓴 발주단위
     return out
 
 
 def history_units() -> dict:
     """품목코드 → 청구 이력의 발주단위. 이력 파일이 없으면 비어 있다. 파일이 바뀌면 다시 읽는다."""
-    files = sorted(reorder_engine.DATA.glob("20*/구매청구_정제.csv"))
-    return _load(tuple((str(f), f.stat().st_mtime) for f in files))
+    return _load(_stamp(str(reorder_engine.DATA), int(monotonic() // 5)))
+
+
+@lru_cache(maxsize=2)
+def _stamp(root: str, _tick: int) -> tuple:
+    """이력 파일 목록과 수정 시각. 한 화면에서 수백 번 부르므로 5초에 한 번만 디스크를 본다."""
+    return tuple((str(f), f.stat().st_mtime) for f in sorted(Path(root).glob("20*/구매청구_정제.csv")))
 
 
 def units_of(it) -> Units:

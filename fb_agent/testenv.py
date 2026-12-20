@@ -6,3 +6,5 @@ from pathlib import Path
 
 os.environ["FB_MASTER_DIR"] = str(Path(__file__).resolve().parent / "testdata" / "master")
 os.environ.setdefault("ORDO_DB", os.path.join(tempfile.mkdtemp(prefix="ordo-test-"), "ordo.db"))   # 테스트가 실제 신청 DB 를 건드리지 않게
+
+os.environ.setdefault("OPENROUTER_API_KEY", "none")      # 테스트가 실제 AI 를 부르지 않게

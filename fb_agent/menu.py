@@ -250,6 +250,26 @@ def breadcrumb(leaf_id: str) -> list[str]:
     return [major.title, mid.title, leaf.title]
 
 
+NOTES = {   # 화면 제목 아래 한 줄: 여기서 무엇을 하는지
+    "home-closing": "하루 매출과 객수를 확인하고 보고 문구를 만들어요", "home-dashboard": "발주·입고·휴무 일정을 달력으로 봐요",
+    "agent": "ORDO가 살펴보고 준비한 일을 확인하고 승인해요",
+    "hr-band": "직원과 1:1로 이야기하고 공지를 올려요", "hr-swap": "직원이 보낸 휴무·연차·근무 변경을 처리해요",
+    "sales-overview": "일·월·요일·시간대로 매출 흐름을 봐요", "sales-guests": "손님 수와 한 명당 쓴 금액을 나눠 봐요",
+    "menu-analysis": "무엇이 언제 얼마나 팔렸는지 봐요", "pay-cancel": "결제수단별 매출과 취소 내역을 봐요",
+    "settlement": "영수증과 정산 자료를 확인해요", "sales-fl": "식재료비와 인건비가 매출에서 차지하는 비율을 봐요",
+    "po-flow": "추천부터 청구, 입고 처리까지 차례로 진행해요", "po-analysis": "추천 수량의 근거와 앞으로의 필요량을 봐요",
+    "receiving": "들어온 물건을 확인하고 반품을 남겨요", "stock": "지금 재고와 언제 떨어질지를 봐요", "stock-io": "손실과 매장 간 이동을 기록해요",
+    "hr-work": "이번 달 근무표와 다음 달 배치안을 봐요", "hr-cost": "날짜별로 알맞은 인원과 인건비율을 봐요",
+    "hr-edu": "신입 교육 진도를 보고 자료와 시험지를 만들어요",
+    "set-store": "휴무일과 기준일을 정해요", "set-items": "발주 품목의 규격과 단위를 관리해요", "set-suppliers": "거래처별 발주 요일과 입고까지 걸리는 날을 봐요",
+    "set-agent": "에이전트 창을 어떻게 띄울지 정해요", "set-account": "로그인 정보를 확인해요",
+}
+
+
+def note_of(leaf_id: str) -> str:
+    return NOTES.get(leaf_id, "")
+
+
 def icon_of(leaf_id: str) -> str:
     return _INDEX[leaf_id][0].icon
 

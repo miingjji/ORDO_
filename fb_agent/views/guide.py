@@ -88,9 +88,9 @@ LESSON_CSS = """<style>
 /* 문제: 그림 · 질문 · 보기 */
 .g-pic { width: 100%; aspect-ratio: 360/150; object-fit: cover; border-radius: 10px; display: block; }
 .st-key-g-opts [data-testid="stVerticalBlock"], .st-key-g-opts { gap: 0.6rem !important; }
-.st-key-g-opts button, .g-opt { background: #fff !important; border: 2px solid #E5E8EB !important; border-bottom-width: 5px !important; border-radius: 18px !important; min-height: 3.4rem; color: #191F28 !important;
+.st-key-g-opts button, .g-opt { background: #fff !important; border: 2px solid #E5E8EB !important; border-radius: 18px !important; min-height: 3.4rem; color: #191F28 !important;
   justify-content: flex-start !important; padding: 0.75rem 1.05rem !important; transition: transform 0.08s; }
-.st-key-g-opts button:hover { border-color: #90C2FF !important; } .st-key-g-opts button:active { transform: translateY(3px); border-bottom-width: 2px !important; border-color: #3182F6 !important; background: #E8F3FF !important; }
+.st-key-g-opts button:hover { border-color: #90C2FF !important; } .st-key-g-opts button:active { border-color: #3182F6 !important; background: #E8F3FF !important; }
 .st-key-g-opts button > div, .st-key-g-opts button p { text-align: left; justify-content: flex-start; }
 .st-key-g-opts button p, .g-opt { font-size: 1rem; font-weight: 600; line-height: 1.4; word-break: keep-all; }
 .g-opt { display: flex; align-items: center; box-sizing: border-box; }
@@ -108,7 +108,7 @@ LESSON_CSS = """<style>
 .g-combo { margin-left: auto; font-size: 0.95rem; font-weight: 700; color: #C2410C; background: #FFF4E6; border-radius: 99px; padding: 0.25rem 0.75rem; }
 .g-end { text-align: center; padding-top: 1.2rem; } .g-end img { width: 13rem; } .g-end .g-h { font-size: 1.4rem; }
 .g-marks { display: flex; justify-content: center; gap: 0.6rem; margin: 1.2rem 0; } .g-marks i { font-style: normal; width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.8rem; background: #E8F3FF; color: #1B64DA; } .g-marks i.x { background: #FDECEC; color: #D63A3F; }
-@media (prefers-reduced-motion: reduce) { .g-opt.right, .g-opt.wrong { animation: none !important; } .st-key-g-opts button { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .g-opt.right, .g-opt.wrong { animation: none !important; } }
 .g-stat { display: grid; grid-template-columns: 1fr auto; }
 .g-stat > * { padding: 0.75rem 0; border-bottom: 1px solid #E5E8EB; color: #4E5968; }
 .g-stat b { color: #191F28; text-align: right; font-variant-numeric: tabular-nums; }

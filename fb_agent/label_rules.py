@@ -1,7 +1,7 @@
 """라벨 작성 기준과 연습 문제의 정답 계산 (Streamlit 비의존).
 
-기준은 data/guide/라벨.json 한 곳에만 있다. 문항에는 상황(품목·날짜·봉투 유통기한)만 적고 정답 날짜는 여기서 계산한다.
-  · 원봉투 유통기한을 따르는 품목: 내부소비기한 = 소분한 날, 법적소비기한 = 봉투 유통기한
+기준은 data/guide/라벨.json 한 곳에만 있다. 문항에는 상황(품목·날짜·원라벨 유통기한)만 적고 정답 날짜는 여기서 계산한다.
+  · 원원라벨 유통기한을 따르는 품목: 내부소비기한 = 소분한 날, 법적소비기한 = 원라벨 유통기한
   · 매장이 기한을 정한 품목(일·시간): 내부소비기한 = 시작 ~ 끝, 법적소비기한 = 비움
 일수는 시작한 날을 1일째로 센다 (라벨 작성 예시: 로즈마리 25.11.19 ~ 25.11.25).
 """
@@ -24,7 +24,7 @@ FIELDS = (("kind", "구분"), ("inner", "내부소비기한"), ("legal", "법적
 class Item:
     name: str
     kind: str
-    sources: tuple[str, ...] = ()    # 유통기한을 옮겨 적을 원봉투
+    sources: tuple[str, ...] = ()    # 유통기한을 옮겨 적을 원라벨
     days: int | None = None
     hours: int | None = None
     months: int | None = None
@@ -39,7 +39,7 @@ class Item:
     def period(self) -> str:
         """기준표에 적는 기한."""
         if self.sources:
-            return "봉투 유통기한" if self.sources == (self.name,) else " · ".join(self.sources) + " 유통기한"
+            return "원라벨 유통기한" if self.sources == (self.name,) else " · ".join(self.sources) + " 유통기한"
         base = f"{self.hours}시간" if self.hours else f"{self.day_word}부터 {self.days}일" if self.days else f"제조일로부터 {self.months}개월"
         return f"{base} ({self.memo})" if self.memo and not self.days else base
 
@@ -99,7 +99,7 @@ def task(q: dict, seed: str = "") -> Task:
         else:
             legal += [f"{k} {v}" for k, v in bags.items() if k not in it.sources] + [_prefix(it, many) + ymd(start + timedelta(days=29))]
         why = {"inner": f"{it.kind}한 날짜만 적어요.",
-               "legal": "들어간 세 가지의 유통기한을 모두 적어요." if len(it.sources) > 1 else f"{it.sources[0]} 봉투의 유통기한을 그대로 옮겨요."}
+               "legal": "들어간 세 가지의 유통기한을 모두 적어요." if len(it.sources) > 1 else f"{it.sources[0]} 원라벨의 유통기한을 그대로 옮겨요."}
     else:
         if it.hours:
             inner = [_span(start, hours=h) for h in (it.hours, *[x for x in (6, 12, 24, 48) if x != it.hours][:3])]
@@ -108,7 +108,7 @@ def task(q: dict, seed: str = "") -> Task:
             inner = [_span(start, days=n) for n in (it.days, *[x for x in (3, 7, 14, 30) if x != it.days])][:3]
             inner.append(_span(other, days=it.days) if other else _span(start, days=14 if it.days != 14 else 10))
             why = {"inner": f"{it.day_word}을 1일째로 세어 {it.days}일째 되는 날까지예요."}
-        legal = [BLANK, *(["봉투 유통기한"] if not bags else list(bags.values())), ymd(start)]
+        legal = [BLANK, *(["원라벨 유통기한"] if not bags else list(bags.values())), ymd(start)]
         why["legal"] = "매장에서 정한 기한을 쓰는 품목이라 비워 둬요."
     why["kind"] = f"{it.name}{_josa(it.name)} {it.kind}에 표시해요."
     answer = {"kind": it.kind, "inner": inner[0], "legal": legal[0]}

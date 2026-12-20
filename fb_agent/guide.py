@@ -144,13 +144,15 @@ class Concept:
     scene: str | None = None         # 학습 카드에서 눌러 보는 그림 장면
     label: label_rules.Task | None = None    # 학습 카드에서 눌러 보는 다 적은 라벨
     label_items: tuple[str, ...] = ()        # 학습 카드에 보여 줄 기준표 품목
+    more: tuple[tuple[str, str], ...] = ()   # 근거 절이 둘 이상일 때 나머지의 (쪽, 제목)
 
     @property
     def source(self) -> str:
         parts = []
-        if self.page:
-            where = "" if self.page.startswith("쪽번호") else f" {self.page}"
-            parts.append(f"매뉴얼{where} · {self.manual_title.split(' — ')[-1]}")
+        for page, title in ((self.page, self.manual_title), *self.more):
+            if page:
+                where = "" if page.startswith("쪽번호") else f" {page}"
+                parts.append(f"매뉴얼{where} · {title.split(' — ')[-1]}")
         if self.label_items:
             parts.append("수원점 라벨 기준표")
         if self.sheet:
@@ -177,7 +179,14 @@ class Bank:
         return next(i for i, s in enumerate(self.stages) if cid in s.concepts)
 
 
-def _resolve(key: str | None, chunks) -> tuple:
+def _resolve(key: str | list | None, chunks) -> tuple:
+    """근거(제목 일부, 또는 그 목록) → (쪽, 제목, 본문, 오류)."""
+    if isinstance(key, list):
+        found = [_resolve(k, chunks) for k in key]
+        err = next((f[3] for f in found if f[3]), None)
+        if err:
+            return None, None, None, err
+        return found[0][0], found[0][1], "\n\n".join(f[2] for f in found), None
     if not key:
         return None, None, None, None
     hits = [c for c in chunks if key in c.title]
@@ -209,10 +218,12 @@ def load_bank(path: Path = BANK_PATH, chunks=None) -> Bank:
             page, mtitle, mtext, err = _resolve(c.get("근거"), chunks)
             if err:
                 problems.append(f"{c['id']}: {err}")
+            keys = c.get("근거")
+            more = tuple(_resolve(k, chunks)[:2] for k in keys[1:]) if isinstance(keys, list) else ()
             qs = tuple(_question(f"{c['id']}#{i}", q) for i, q in enumerate(c["문항"]))
             concepts[c["id"]] = Concept(c["id"], c["제목"], st["id"], c["설명"], qs, c.get("근거"), page, mtitle, mtext,
                                         c.get("시험지"), c.get("그림"), c.get("장면"),
-                                        label_rules.task(c["라벨"]) if "라벨" in c else None, tuple(c.get("라벨품목", ())))
+                                        label_rules.task(c["라벨"]) if "라벨" in c else None, tuple(c.get("라벨품목", ())), more)
             ids.append(c["id"])
         stages.append(Stage(st["id"], st["이름"], tuple(ids)))
     bank = Bank(tuple(stages), concepts, float(raw["단계통과"]), float(raw["모의고사통과"]), problems)

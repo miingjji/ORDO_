@@ -51,6 +51,19 @@ class StoreTest(TempDB):
         self.assertTrue(store_db.cancel(rid, "가"))
         self.assertTrue(store_db.add_request("가", D, "휴무"))
 
+    def test_시연_계정_번호는_DB가_비어도_살아나고_발급한_번호를_덮지_않는다(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"DEMO_STAFF": "가", "DEMO_PIN": "2468"}):
+            accounts.ensure_demo_pin()
+            self.assertTrue(store_db.check_pin("가", "2468"))
+            self.assertFalse(store_db.check_pin("가", ""))
+            store_db.set_pin("가", "1357")
+            accounts.ensure_demo_pin()
+            self.assertTrue(store_db.check_pin("가", "1357"))
+        with patch.dict(os.environ, {"DEMO_STAFF": "나", "DEMO_PIN": "12"}):
+            accounts.ensure_demo_pin()
+            self.assertFalse(store_db.check_pin("나", "12"))
+
     def test_접속_번호(self):
         store_db.set_pin("가", "1234")
         self.assertTrue(store_db.check_pin("가", "1234"))

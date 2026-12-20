@@ -50,9 +50,9 @@ NAV = f"""
   <a class="lp-cta" href="#login">로그인</a>
 </div></nav>"""
 
-def _icon(body: str) -> str:
-    """흰 선 아이콘을 img 로 (st.html 은 인라인 svg 를 지운다)."""
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#FFFFFF" '
+def _icon(body: str, color: str = "#FFFFFF") -> str:
+    """선 아이콘을 img 로 (st.html 은 인라인 svg 를 지운다). 색 칸 위에는 흰색, 흰 카드 위에는 먹색."""
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" ' f'stroke="{color}" '
            f'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{body}</svg>')
     return f'<img src="data:image/svg+xml;base64,{b64encode(svg.encode()).decode()}" width="22" height="22" alt="">'
 
@@ -127,7 +127,7 @@ def render_staff(login_form, to_admin):
         st.html(f'<div class="ss-hero"><span>ORDO 직원 앱</span><h1>오늘도<br>잘 부탁드려요</h1><img alt="" src="{guide_art.figure("work")}"></div>')
         with st.container(key="login-box"):
             login_form()
-        rows = "".join(f'<li><i>{_icon(icon)}</i><div><b>{name}</b><span>{what}</span></div></li>' for icon, name, what in STAFF_ROWS)
+        rows = "".join(f'<li><i>{_icon(icon, '#22304A')}</i><div><b>{name}</b><span>{what}</span></div></li>' for icon, name, what in STAFF_ROWS)
         st.html(f'<ul class="ss-list">{rows}</ul>')
         to_admin()
 

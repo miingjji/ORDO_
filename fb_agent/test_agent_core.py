@@ -1,6 +1,7 @@
 """운영 에이전트 · 답변 도구 · 1:1 채팅 · 오늘의 3문제 · 시험지 인쇄."""
 import testenv  # noqa: F401  (FB_MASTER_DIR=testdata/master 고정)
 import os
+import json
 import re
 import tempfile
 import unittest
@@ -10,6 +11,7 @@ from unittest.mock import patch
 
 import pandas as pd
 
+import ai_chat
 import assistant
 import daily_quiz as DQ
 import exam_sheet as X
@@ -18,6 +20,7 @@ import notice_text as N
 import ops_agent as oa
 import store_db
 import story_card
+from agent import AgentContext
 from text_ko import josa
 
 TODAY = date(2026, 12, 19)
@@ -142,15 +145,41 @@ class Answers(unittest.TestCase):
         self.assertEqual(assistant.read_day("내일 누가 나와", TODAY), date(2026, 12, 20))
         self.assertEqual(assistant.read_day("다음 주 수요일", TODAY), date(2026, 12, 23))
         self.assertEqual(assistant.read_day("1/3에 쉬어도 돼", TODAY), date(2027, 1, 3))
-        self.assertEqual(assistant.read_period("지난달 매출", date(2026, 11, 30), TODAY)[:2], (date(2026, 10, 1), date(2026, 10, 31)))
+        self.assertEqual(assistant.read_period("지난달 매출", date(2026, 11, 30), TODAY)[:2], (date(2026, 11, 1), date(2026, 11, 30)))
+        self.assertEqual(assistant.read_period("지난달 매출", date(2026, 11, 12), TODAY)[:2], (date(2026, 10, 1), date(2026, 10, 31)))      # 11월 자료가 덜 들어왔으면 10월
 
-    def test_LLM은_도구_이름만_고르고_이름은_가린다(self):
-        sent = []
-        with patch.object(assistant, "_staff_names", return_value=["홍길동"]):
-            got = assistant.llm_choose("홍길동 요즘 어때", lambda p: sent.append(p) or '{"tools": ["training", "없는도구"]}')
-        self.assertEqual(got, ["training"])
-        self.assertNotIn("홍길동", sent[0])
-        self.assertEqual(assistant.llm_choose("x", lambda p: "몰라요"), [])
+    def test_AI는_도구로_찾은_자료로_답하고_이름은_가린다(self):
+        sent, seen = [], []
+        answers = [{"tool_calls": [{"id": "a", "function": {"name": "schedule", "arguments": '{"query": "직원001 12/25"}'}}, {"id": "b", "function": {"name": "없는도구", "arguments": "{"}}]},
+                   {"content": "<think>음</think># 결론\n직원001님은 나와요."}]
+
+        def post(url, headers, body):
+            sent.append(json.dumps(body["messages"], ensure_ascii=False))
+            return 200, {"choices": [{"message": answers[len(sent) - 1]}]}
+        with patch.object(assistant, "_staff_names", return_value=["홍길동"]), patch.object(assistant, "choose", return_value=[]), \
+                patch.dict(assistant.TOOLS, {"schedule": (lambda q, c, a: seen.append(q) or assistant.Reply("홍길동 B20.5", ["근무 스케줄"]), "근무")}):
+            r = ai_chat.ask("홍길동 나와?", AgentContext(today=TODAY), "k", "m", post=post)
+        self.assertEqual(seen, ["홍길동 12/25"])                       # 도구에는 실제 이름으로
+        self.assertNotIn("홍길동", "".join(sent))                      # 모델에는 가린 이름으로
+        self.assertEqual((r.text, r.used), ("**결론**\n홍길동님은 나와요.", ["근무 스케줄"]))
+
+    def test_AI가_막히면_오류로_알린다(self):
+        with patch.object(assistant, "_staff_names", return_value=[]), self.assertRaises(ai_chat.AiError):
+            ai_chat.ask("안녕", AgentContext(today=TODAY), "k", "m", post=lambda *a: (429, {"error": {}}))
+
+    def test_쉬는_시간은_휴무_신청과_섞이지_않는다(self):
+        ask = "점장님 저 쉬는시간 30분 더 다녀와도 될까요?"
+        sun, mon, xmas = (assistant.staff_reply("직원A", ask, d)[0] for d in (date(2026, 12, 20), date(2026, 12, 21), date(2026, 12, 25)))
+        self.assertIn("주말이라 쉬는 시간이 1시간", sun)
+        self.assertIn("2시간", mon)
+        self.assertIn("1시간", xmas)
+        self.assertNotIn("신청", sun + mon + xmas)
+        self.assertIn("신청", assistant.staff_reply("직원A", "내일 일정이 생겨서 출근이 어려울 것 같습니다")[0])
+
+    def test_이름_있는_날(self):
+        self.assertEqual(assistant.read_day("크리스마스 인원 어떻게 짜지", TODAY), date(2026, 12, 25))
+        self.assertEqual(assistant.read_day("2026-12-31 매출", TODAY), date(2026, 12, 31))
+        self.assertEqual(assistant.choose("크리스마스 인원 어떻게 짜지..?", AgentContext(today=TODAY)), ["plan_day"])
 
     def test_매출_원인은_두_몫의_합이_차이와_같다(self):
         mk = lambda s, c, d: pd.DataFrame({"date": pd.to_datetime([d]), "sales": [s], "customers": [c]})

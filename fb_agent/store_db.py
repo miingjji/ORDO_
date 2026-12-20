@@ -95,6 +95,10 @@ def _now() -> str:
     return datetime.now(KST).strftime("%Y-%m-%d %H:%M")
 
 
+def today_kst() -> date:
+    return datetime.now(KST).date()
+
+
 def version() -> tuple:
     """저장소가 바뀌었는지 알아보는 값 (파일 수정 시각)."""
     p = path()
@@ -267,14 +271,14 @@ def delete_notice(notice_id: int) -> bool:
     return _execute("DELETE FROM notices WHERE id = ?", (notice_id,)) == 1
 
 
-def post(name: str, body: str, kind: str = "msg", room: str | None = None, side: str = STAFF, demo: bool = False) -> int:
+def post(name: str, body: str, kind: str = "msg", room: str | None = None, side: str = STAFF, demo: bool = False, at: str = "") -> int:
     """채팅 한 줄을 넣고 번호를 돌려준다 (빈 글이면 0). room = 대화 상대 직원 이름, 비우면 쓴 사람의 방.
     kind: msg(사람이 쓴 말) · request(근무 신청) · decision(승인·반려) · ask(ORDO 가 근무 가능 여부를 묻는 말)."""
     if not body.strip():
         return 0
     with closing(_connect()) as con, con:
         mid = int(con.execute("INSERT INTO chat(name, body, kind, created_at, room, side, demo) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                              (name, body.strip(), kind, _now(), room or name, side, int(demo))).lastrowid)
+                              (name, body.strip(), kind, at or _now(), room or name, side, int(demo))).lastrowid)
         con.execute("INSERT OR REPLACE INTO chat_read(room, side, last_id) VALUES (?, ?, ?)", (room or name, side, mid))   # 쓴 쪽은 여기까지 읽었다
     return mid
 

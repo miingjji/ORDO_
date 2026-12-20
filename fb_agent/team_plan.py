@@ -129,7 +129,19 @@ def _base(ym: str, people: list, pat: dict, weekly: dict, closed) -> dict:
     return base
 
 
+_USUAL: list = [None, {}]      # (이력 표, {(이름, 요일 유형, 구분): 코드}) — 배치안 하나를 짜는 동안 같은 사람을 여러 번 찾는다
+
+
 def _usual_shift(name: str, hist: pd.DataFrame, t: int, kind: str) -> tuple[str, float]:
+    if _USUAL[0] is not hist:
+        _USUAL[:] = [hist, {}]
+    memo = _USUAL[1]
+    if (name, t, kind) not in memo:
+        memo[(name, t, kind)] = _find_usual_shift(name, hist, t, kind)
+    return memo[(name, t, kind)]
+
+
+def _find_usual_shift(name: str, hist: pd.DataFrame, t: int, kind: str) -> tuple[str, float]:
     """채우기용 코드: 그 사람이 그 요일 유형에 쓴 가장 흔한 코드, 없으면 그 사람 전체에서, 없으면 같은 구분(직원/PT) 전체에서."""
     w = hist[hist["종류"].isin(WORK) & hist["집계"]]       # hist 에는 요일 유형 열 dt 가 있어야 한다
     for g in (w[(w["이름"] == name) & (w["dt"] == t)], w[w["이름"] == name], w[(w["구분"] == kind) & (w["dt"] == t)], w[w["구분"] == kind]):

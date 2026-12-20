@@ -38,14 +38,17 @@ def exam(leaf: Leaf):
         n = st.select_slider("문항 수", sizes, value=min(sizes, key=lambda k: abs(k - 20)), key=f"ex_n_{scope}_{most}") if len(sizes) > 1 else sizes[0]
         with_key = st.checkbox("답안지도 함께 (맨 뒷장)", value=True, key="ex_key")
         ss.setdefault("ex_seed", 1)
-        st.button("다른 문제로 바꾸기", icon=":material/shuffle:", key="ex_shuffle", on_click=lambda: ss.update(ex_seed=ss.ex_seed + 1))
+        st.button("다른 문제로 바꾸기", icon=":material/shuffle:", key="ex_shuffle", width="stretch", on_click=lambda: ss.update(ex_seed=ss.ex_seed + 1))
     items = X.pick(b, scope, n, ss.ex_seed, cids)
     title = {X.MOCK: "신입 교육 모의고사", X.WEAK: "맞춤 복습 시험지"}.get(scope, f"{stages.get(scope, '')} 확인 시험지") + f" {ss.ex_seed}회"
-    html = X.print_html(X.body(b, items, title, get_store(), who or "", with_key), title)
+    sheet = X.body(b, items, title, get_store(), who or "", with_key)
     with form:
-        st.download_button("시험지 파일 내려받기", html, file_name=f"{title}.html", mime="text/html", icon=":material/download:", on_click="ignore", width="stretch")
-        st.caption("바로 인쇄하려면 미리보기 오른쪽 위의 '인쇄하기'를 누르세요.")
+        st.download_button("시험지 파일 내려받기", X.print_html(sheet, title), file_name=f"{title}.html", mime="text/html", icon=":material/download:", on_click="ignore", width="stretch")
     with right, st.container(key="panel-expreview"):
-        with st.container(key="head-expreview"):
+        with st.container(key="head-expreview", horizontal=True, vertical_alignment="center", horizontal_alignment="distribute"):
             st.html(f"<h4>미리보기<span class='head-count'>{n}문항</span></h4>")
-        st.iframe(html, height=760)
+            go = st.button("인쇄 · PDF 저장", icon=":material/print:", type="primary", key="ex_print")
+        st.iframe(X.print_html(sheet, title, bar=False), height=760)
+        if go:      # 미리보기 종이만 인쇄한다. 번호를 바꿔야 같은 버튼을 다시 눌러도 실행된다
+            ss.ex_print_n = ss.get("ex_print_n", 0) + 1
+            st.html(f"<script>/* {ss.ex_print_n} */ document.querySelector('.st-key-panel-expreview iframe').contentWindow.print()</script>", unsafe_allow_javascript=True)

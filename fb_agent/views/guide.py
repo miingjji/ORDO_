@@ -30,7 +30,7 @@ EDU_CSS = """<style>
 .g-tab { width: 100%; border-collapse: collapse; margin: 0.3rem 0 1rem; font-size: 0.95rem; line-height: 1.4; color: #333D4B; }
 .g-tab th, .g-tab td { text-align: left; padding: 0.6rem 0.5rem 0.6rem 0; border: 0; border-bottom: 1px solid #E5E8EB; font-weight: 500; vertical-align: top; }
 .g-tab tbody th { font-weight: 700; color: #191F28; } .g-tab td:nth-child(2) { white-space: nowrap; }
-.g-tab thead th, .g-tab thead td { font-size: 0.85rem; color: #6B7684; }
+.g-tab thead th, .g-tab thead td { font-size: 0.85rem; color: #22304A; font-weight: 700; background: #DCE4EF; } .g-tab thead th:first-child, .g-tab tbody th { padding-left: 0.6rem; }
 .g-src { font-size: max(11px, 0.8rem); color: #6B7684; line-height: 1.5; }
 .g-bar { height: 0.5rem; border-radius: 99px; background: #E5E8EB; overflow: hidden; }
 .g-bar i { display: block; height: 100%; background: #3182F6; border-radius: 99px; }
@@ -47,12 +47,12 @@ EDU_CSS = """<style>
 @keyframes g-hop { 0%, 100% { transform: none; } 50% { transform: translateY(-5px); } }
 .g-node .n { font-weight: 700; color: #4E5968; font-size: 1.05rem; } .g-node.now .n, .g-node.done .n { color: #191F28; }
 .g-node .c { font-size: 0.88rem; color: #6B7684; font-variant-numeric: tabular-nums; }
-.st-key-g-now { background: #fff; border-radius: 18px; padding: 0 0 1.1rem; overflow: hidden; gap: 0.8rem !important; }
+.st-key-g-now { background: #fff; border-radius: 10px; padding: 0 0 1.1rem; overflow: hidden; gap: 0.8rem !important; }
 .g-now img { width: 100%; aspect-ratio: 360/150; object-fit: cover; display: block; }
 .g-now .k { color: #1B64DA; font-weight: 700; font-size: 0.9rem; padding: 1rem 1.2rem 0; } .g-now .t { font-size: 1.2rem; font-weight: 750; color: #191F28; line-height: 1.35; padding: 0.1rem 1.2rem 0; letter-spacing: -0.01em; }
 .st-key-g-now > [data-testid="stElementContainer"]:has(button) { padding: 0 1.1rem; }
-.st-key-g-now button, .st-key-g-daily button { min-height: 3.4rem; border-radius: 16px; } .st-key-g-now button p, .st-key-g-daily button p { font-size: 1rem; font-weight: 700; }
-.st-key-g-daily { background: #fff; border-radius: 18px; padding: 1.1rem 1.2rem; }
+.st-key-g-now button, .st-key-g-daily button { min-height: 3.4rem; border-radius: 10px; } .st-key-g-now button p, .st-key-g-daily button p { font-size: 1rem; font-weight: 700; }
+.st-key-g-daily { background: #fff; border-radius: 10px; padding: 1.1rem 1.2rem; }
 .dq { display: flex; align-items: center; gap: 0.9rem; } .dq .t { font-size: 1.07rem; font-weight: 750; color: #191F28; } .dq .s { color: #4E5968; font-size: 0.92rem; line-height: 1.5; }
 .dq .pts { display: flex; gap: 0.35rem; margin-left: auto; } .dq .pts i { width: 1.75rem; height: 1.75rem; border-radius: 50%; background: #F2F4F6; color: #B0B8C1; display: grid; place-items: center; font-style: normal; font-size: 1.1rem; }
 .dq .pts i.o { background: #E8F3FF; color: #1B64DA; } .dq .pts i.x { background: #FDECEC; color: #D63A3F; }
@@ -86,7 +86,7 @@ LESSON_CSS = """<style>
 .g-why b { color: #191F28; } .g-why p { margin: 0 0 0.55rem; } .g-why p:last-child { margin: 0; }
 .g-why .a { color: #1B64DA; } .g-why .x { color: #D63A3F; }
 /* 문제: 그림 · 질문 · 보기 */
-.g-pic { width: 100%; aspect-ratio: 360/150; object-fit: cover; border-radius: 18px; display: block; }
+.g-pic { width: 100%; aspect-ratio: 360/150; object-fit: cover; border-radius: 10px; display: block; }
 .st-key-g-opts [data-testid="stVerticalBlock"], .st-key-g-opts { gap: 0.6rem !important; }
 .st-key-g-opts button, .g-opt { background: #fff !important; border: 2px solid #E5E8EB !important; border-bottom-width: 5px !important; border-radius: 18px !important; min-height: 3.4rem; color: #191F28 !important;
   justify-content: flex-start !important; padding: 0.75rem 1.05rem !important; transition: transform 0.08s; }

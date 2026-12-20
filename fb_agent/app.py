@@ -1,8 +1,10 @@
 import streamlit as st
 
 import notify
+import sales_data as sd
 import routing
 import style
+import warm
 from agent_context import build_context
 from agent_panel import agent_dock, agent_drawer
 from auth_ui import current_user, logout, render_header, render_login
@@ -16,6 +18,7 @@ from viewport import mount_probe
 st.set_page_config(page_title="ORDO", page_icon=str(ASSETS / "logo-mark.png"), layout="wide")
 style.inject()
 init_state()
+warm.start()
 
 pages = build_pages()
 routing.PAGES = pages
@@ -40,15 +43,29 @@ ctx = build_context()
 
 render_sidebar(leaf_id)
 title = f"{get_today():%m월 %d일} {'월화수목금토일'[get_today().weekday()]}요일 · {get_store()}" if start_page else leaf.title
-render_header(leaf_id, title, mode, lambda: agent_drawer(ctx), show_agent=not chat_page, compact=start_page)
+last = sd.last_date() if start_page and sd.available() else None
+render_header(leaf_id, title, mode, lambda: agent_drawer(ctx), show_agent=not chat_page, compact=start_page,
+              note=f"매출 자료는 {last:%m월 %d일}까지 들어왔고, 그 뒤는 예측이에요" if last and last < get_today() else "")
 
+moved = st.session_state.get("_shown_leaf") != leaf_id      # 다른 화면에서 막 넘어왔나
+st.session_state._shown_leaf = leaf_id
 if mode == "dock" and st.session_state.agent_open and not chat_page:
     main, side = st.columns(list(DOCK_RATIO), gap="medium")
 else:
     main, side = st.container(), None
 
 with main:
-    page.run()
+    body = st.empty().container() if moved else st.container()      # 넘어왔을 때는 먼저 비워서 앞 화면이 겹쳐 남지 않게 한다
+with body:
+    wait = st.empty()
+    if moved:
+        wait.html('<div class="sk" role="status" aria-label="불러오는 중"><i></i><i></i><i></i></div>')
+    warm.wait()
+    try:
+        page.run()
+    finally:
+        wait.empty()
+        warm.shown()
 if side is not None:
     with side:
         agent_dock(ctx)

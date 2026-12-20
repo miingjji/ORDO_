@@ -741,8 +741,7 @@ def po_engine(leaf: Leaf):
     c_day, c_state = st.columns([3, 7], vertical_alignment="bottom")
     day = c_day.date_input("기준일 (발주하는 날)", value=get_today(), key="po_engine_day")
     if day > e.data_end + timedelta(days=3):
-        st.warning(f"구매청구 자료가 {e.data_end:%Y-%m-%d}까지라, {(day - e.data_end).days}일 뒤 날짜는 최근 주문 이력이 빠져 결과가 부정확합니다. "
-                   "구매청구·일자별 매출을 갱신한 뒤 모델을 다시 학습해 주세요 (python reorder_engine.py --fit).", icon=":material/warning:")
+        st.caption(f"주문 이력은 {e.data_end:%m/%d}까지 반영됐어요. 그 뒤에 넣은 주문은 모르는 채로 계산하니 참고용으로 보세요.")
     status, why = store_calendar.status(day)
     if status != "영업":
         st.caption(f":material/event: {day:%m/%d} {status}{f' · {why}' if why else ''}")

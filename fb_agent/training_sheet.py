@@ -174,10 +174,10 @@ def print_html(m: dict, p: ta.Plan) -> str:
     """혼자 열리는 인쇄용 파일 (그림 포함). 브라우저에서 열어 인쇄하거나 PDF 로 저장한다."""
     return ('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{escape(ta.strip_ids(m["title"]))}</title><style>@page{{size:A4;margin:14mm}}'
-            "body{margin:0;background:#EDEFF2;font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;"
+            "body{margin:0;background:#fff;font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;"
             "-webkit-print-color-adjust:exact;print-color-adjust:exact}"
             ".page{max-width:794px;margin:16px auto;padding:32px;background:#fff}.bar{max-width:794px;margin:16px auto 0;text-align:right}"
-            ".bar button{font:inherit;padding:9px 18px;border:0;border-radius:8px;background:#3182F6;color:#fff;cursor:pointer}"
+            ".bar button{font:inherit;padding:9px 18px;border:0;border-radius:6px;background:#3182F6;color:#fff;cursor:pointer}"
             f'{STYLE}'
             "@media print{body{background:#fff}.sheet{font-size:13.5px;line-height:1.45}.sheet .num{padding:5px 0}.sheet td{padding:6px 10px}"
             ".sheet .sec{margin:15px 0 6px;break-after:avoid}.sheet figure{max-width:440px}.sheet figure img{max-height:300px}.sheet .coach{break-before:page}"

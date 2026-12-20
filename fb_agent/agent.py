@@ -8,7 +8,7 @@ from data import ITEMS
 from reorder import Recommendation, fmt_date
 from unit_info import qty_for
 
-QUICK_QUESTIONS = ["지금 뭐부터 해야 해?", "지난주 매출이 왜 달라졌어?", "짜사이 언제 떨어져?", "이번 주 인원 부족한 날 있어?"]
+QUICK_QUESTIONS = ["지금 뭐부터 해야 해?", "지난주 매출이 왜 달라졌어?", "짜사이 언제 떨어져?", "크리스마스 인원 어떻게 짜지?"]
 _TOPIC_BASE = {
     "발주 추천": ["지금 발주해야 할 품목은?", "재고 현황 요약", "발주 입고 일정 알려줘"],
     "리드타임 조회": ["거래처 리드타임 알려줘", "{item} 리드타임은?", "다음 입고 일정 알려줘"],
@@ -26,8 +26,7 @@ def topic_questions(items: dict) -> dict:
 TOPIC_QUESTIONS = topic_questions(ITEMS)
 STATUS_LABEL = {"URGENT": "긴급", "ORDER_NOW": "지금 발주", "ORDER_SOON": "곧 발주", "OK": "양호", "NO_USAGE": "소비 없음", "NO_DATA": "데이터 없음"}
 
-GREETING = ("재고, 매출, 메뉴, 근무, 교육, 매뉴얼까지 매장 자료에서 찾아 답해요. "
-            "숫자는 실제 자료로 계산하고, 무엇을 확인했는지 함께 적어요.")
+GREETING = "매출, 재고, 근무, 교육, 매뉴얼을 찾아보고 답해요. 어떻게 하면 좋을지도 물어보세요."
 
 
 @dataclass

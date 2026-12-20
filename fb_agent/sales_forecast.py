@@ -42,7 +42,7 @@ def _level(known: pd.Series, a: date, b: date, typical: dict) -> float | None:
     w = known[(known.index >= a) & (known.index <= b)]
     if len(w) < 8:
         return None
-    return float(np.mean([v / typical[day_type(d)] for d, v in w.items() if day_type(d) in typical]))
+    return float(np.mean([v / typical[t[0]] for t, v in zip(_tags(w.index), w.to_numpy()) if t[0] in typical]))
 
 
 def is_off(d: date) -> bool:
@@ -62,6 +62,23 @@ def is_eve(d: date) -> bool:
 
 
 KINDS = {"bridge": is_bridge, "eve": is_eve}
+_TAGS: dict = {}
+_TAGS_OF: list = [None, None]
+
+
+def _tags(days) -> list[tuple]:
+    """날짜마다 (일유형, 요일, 해당하는 KINDS 이름들). 예측 한 번에 과거 날짜 전체를 여러 번 훑으므로 한 번만 판정해 둔다. 휴점·공휴일 자료가 바뀌면 다시 만든다."""
+    src = [sc.closures(), sc.public_holidays()]
+    if src[0] is not _TAGS_OF[0] or src[1] is not _TAGS_OF[1]:
+        _TAGS.clear()
+        _TAGS_OF[:] = src
+    out = []
+    for d in days:
+        t = _TAGS.get(d)
+        if t is None:
+            t = _TAGS[d] = (day_type(d), d.weekday(), frozenset(k for k, f in KINDS.items() if f(d)))
+        out.append(t)
+    return out
 _RATIO_CACHE: dict = {}
 
 
@@ -73,7 +90,8 @@ def kind_ratios(history: pd.Series, kind: str) -> dict:
         for d, v in history.items():
             if KINDS[kind](d):
                 prior = history[history.index < d]
-                same = prior[[day_type(x) == day_type(d) and not KINDS[kind](x) for x in prior.index]]
+                mine = _tags([d])[0][0]
+                same = prior[[t[0] == mine and kind not in t[2] for t in _tags(prior.index)]]
                 if len(same) >= 2:
                     out[d] = v / float(same.tail(4).median())
         _RATIO_CACHE[key] = out
@@ -90,8 +108,10 @@ def forecast(history: pd.Series, target: date, horizon: int = 1, k: int = 4, sea
     """target 일의 순매출 예측. horizon 일 전까지의 history 만 쓴다 (horizon=1 이면 전날까지)."""
     cut = target - timedelta(days=horizon)
     known = history[history.index <= cut]
-    typ = (lambda d: day_type(d)) if holiday_rule else (lambda d: d.weekday())
-    same = known[[typ(d) == typ(target) and not any(KINDS[a](d) for a in adjust) for d in known.index]]     # 징검다리 날은 평소 기준에서 뺀다
+    tags, skip = _tags(known.index), set(adjust)
+    types = np.array([t[0 if holiday_rule else 1] for t in tags])
+    mine = _tags([target])[0][0 if holiday_rule else 1]
+    same = known[[t == mine and not (skip & tag[2]) for t, tag in zip(types, tags)]]     # 징검다리 날은 평소 기준에서 뺀다
     if len(same) < 2:
         return None
     base = float(same.tail(k).median())
@@ -100,7 +120,8 @@ def forecast(history: pd.Series, target: date, horizon: int = 1, k: int = 4, sea
             base *= learned_boost(history, cut, a)
     if season_weight <= 0:
         return base
-    typical = {t: float(known[[typ(d) == t for d in known.index]].median()) for t in set(typ(d) for d in known.index)}
+    vals = known.to_numpy()
+    typical = {t: float(np.median(vals[types == t])) for t in set(types.tolist())}
     ly = timedelta(days=364)
     s_t = _level(known, target - ly - timedelta(days=14), target - ly + timedelta(days=14), typical)
     s_r = _level(known, cut - ly - timedelta(days=27), cut - ly, typical)

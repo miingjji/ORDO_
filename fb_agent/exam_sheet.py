@@ -118,11 +118,12 @@ def body(b: G.Bank, items: list, title: str, store: str, name: str = "", with_ke
     return "".join(out)
 
 
-def print_html(inner: str, title: str, auto: bool = False) -> str:
-    """혼자 열리는 인쇄용 문서. 브라우저에서 열어 인쇄하거나 PDF 로 저장한다."""
+def print_html(inner: str, title: str, bar: bool = True) -> str:
+    """혼자 열리는 인쇄용 문서. 브라우저에서 열어 인쇄하거나 PDF 로 저장한다. bar=False 는 앱 안 미리보기용(인쇄 버튼은 화면 머리에 있다)."""
+    button = '<div class="bar"><button onclick="print()">인쇄 · PDF 저장</button></div>' if bar else ""
     return ('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f"<title>{escape(title)}</title><style>@page{{size:A4;margin:13mm}}body{{margin:0;background:#EDEFF2;font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;"
-            "-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{max-width:794px;margin:0 auto 16px;padding:34px;background:#fff}.ex.key{border-top:24px solid #EDEFF2;padding-top:28px;margin:28px -34px 0;padding-inline:34px}"
-            ".bar{position:sticky;top:0;z-index:5;background:#EDEFF2;max-width:794px;margin:0 auto;padding:12px 0;text-align:right}.bar button{font:inherit;font-weight:700;padding:11px 22px;border:0;border-radius:10px;background:#3182F6;color:#fff;cursor:pointer}"
+            f"<title>{escape(title)}</title><style>@page{{size:A4;margin:13mm}}body{{margin:0;background:#fff;font-family:Pretendard,'Malgun Gothic','Apple SD Gothic Neo','Noto Sans KR',sans-serif;"
+            "-webkit-print-color-adjust:exact;print-color-adjust:exact}.page{max-width:794px;margin:0 auto;padding:30px 34px;box-sizing:border-box}.ex.key{border-top:1px dashed #8B95A1;padding-top:30px;margin-top:44px}"
+            ".bar{max-width:794px;margin:0 auto;padding:20px 34px 0;box-sizing:border-box;text-align:right}.bar button{font:inherit;font-size:14px;font-weight:600;padding:9px 16px;border:0;border-radius:6px;background:#3182F6;color:#fff;cursor:pointer}"
             f"{STYLE}@media print{{body{{background:#fff}}.bar{{display:none}}.page{{padding:0;max-width:none;margin:0}}.ex.key{{border:0;padding:0;margin:0}}}}</style></head>"
-            f'<body><div class="bar"><button onclick="print()">인쇄하기 · PDF 저장</button></div><div class="page">{inner}</div></body></html>')
+            f'<body>{button}<div class="page">{inner}</div></body></html>')

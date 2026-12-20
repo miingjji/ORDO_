@@ -2,6 +2,7 @@
 import pandas as pd
 import streamlit as st
 
+import approved_shift
 import labor_data
 import staffing_agent as sa
 import store_db
@@ -17,12 +18,14 @@ WARN_ICON = {"예산 초과": ":material/payments:", "책임자 없음": ":mater
 
 def roster_rows(d: tp.Draft) -> tuple[list, list]:
     """배치안 → roster_html 입력. ORDO 가 넣은 칸은 ordo-add, 뺀 칸은 ordo-cut 표시."""
-    r = d.rows
+    r = approved_shift.apply(d.rows)
     days = sorted(pd.to_datetime(r["date"].unique()))
     marks = {}
     for c in d.changes:
         cls = "ordo-cut" if c["변경"].startswith("뺌") else "ordo-add"
         marks[(c["이름"], pd.Timestamp(c["날짜"]))] = (cls, f"ORDO: {c['변경']} — {c['이유']}")
+    for _, x in r[r["변경"] != ""].iterrows():          # 관리자가 승인한 신청이 ORDO 표시보다 나중 일이다
+        marks[(x["이름"], pd.Timestamp(x["date"]))] = ("ordo-add" if x["종류"] in approved_shift.WORKING else "", x["변경"])
     out = []
     for (rank, role, name, kind), g in r.groupby(["직급순위", "직급", "이름", "구분"], sort=True):
         work = g[g["종류"].isin(tp.WORK)]
@@ -85,7 +88,7 @@ def draft(leaf: Leaf):
          f"실제 스케줄은 **{end:%Y-%m-%d}**까지예요. ORDO가 날짜마다 매출을 예측하고 **그날 홀에 몇 명이 필요한지** 낸 뒤 그 인원에 맞춰 짰어요. "
          f"예측은 **{sales_end:%m/%d}까지의 매출**로 냈고, 매출·스케줄 자료가 새로 들어오면 남은 날 예측과 배치안을 자동으로 다시 계산해요. "
          "누가 들어갈지는 평소 근무 패턴으로 채운 참고안이에요.", ":material/calendar_view_week:", key="draft")
-    plan = sa.month_plan(ym)
+    plan = sa.apply_adjust(sa.month_plan(ym), store_db.adjustments())        # 승인한 신청까지 반영
     v = plan["판단"].value_counts()
     b = tp.budget(ym)
     cost = tp.pt_cost(d.rows)

@@ -201,8 +201,9 @@ def t_menu(q, ctx, a) -> Reply:
 
 def t_schedule(q, ctx, a) -> Reply:
     import staffing_agent as sa
+    import approved_shift
     import team_plan
-    rows = sa._foh_rows()
+    rows = approved_shift.apply(sa._foh_rows())
     d = read_day(q, ctx.today) or ctx.today
     who = find_person(q, set(rows["이름"]))
     work = [*team_plan.WORK, team_plan.TRAINING]
@@ -229,7 +230,7 @@ def t_staffing(q, ctx, a) -> Reply:
     start, end = (d, d) if d else (ctx.today, ctx.today + timedelta(days=6))
     months = sorted({f"{start:%Y-%m}", f"{end:%Y-%m}"})
     import pandas as pd
-    m = pd.concat([sa.month_plan(x) for x in months])
+    m = pd.concat([sa.apply_adjust(sa.month_plan(x), store_db.adjustments()) for x in months])
     m = m[(m["날짜"] >= start) & (m["날짜"] <= end) & m["판단"].isin(sa.STATUS)]
     if m.empty:
         return Reply("그 기간은 스케줄이나 매출 예측이 없어 판단할 수 없어요.", ["근무 스케줄", "매출 예측"])

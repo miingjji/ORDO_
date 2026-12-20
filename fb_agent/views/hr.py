@@ -200,7 +200,7 @@ def staffing(leaf: Leaf):
          "휴게 시간대는 현장 재량이라 보지 않아요.", ":material/psychology:", key="staffing")
     with st.container(key="filterbar"):
         ym = st.selectbox("월", ms, index=len(ms) - 1, key="hr_staff_month")
-    p = sa.month_plan(ym)
+    p = sa.apply_adjust(sa.month_plan(ym), store_db.adjustments())        # 승인한 신청까지 반영
     v = p["판단"].value_counts()
     need, sched = p["필요_중앙"].sum(skipna=True), p.loc[p["필요_중앙"].notna(), "스케줄시간"].sum(skipna=True)
     kpis([("부족", f"{int(v.get('부족', 0))}일", None), ("여유", f"{int(v.get('여유', 0))}일", None), ("적정", f"{int(v.get('적정', 0))}일", None),
